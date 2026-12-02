@@ -1,0 +1,325 @@
+-- =============================================================================
+-- The Journal — Schema Multiusuário em Nuvem (Supabase / PostgreSQL)
+-- Segurança garantida por Row Level Security (RLS) por auth.uid()
+-- Escala padrão 12x36: 01/12/2026 = FOLGA
+-- =============================================================================
+
+create extension if not exists pgcrypto;
+
+-- -----------------------------------------------------------------------------
+-- Função utilitária para manter updated_at sempre atualizado
+-- -----------------------------------------------------------------------------
+create or replace function public.handle_updated_at()
+returns trigger
+language plpgsql
+as $$
+begin
+  new.updated_at = timezone('utc', now());
+  return new;
+end;
+$$;
+
+-- -----------------------------------------------------------------------------
+-- 1. Perfis de Usuário e Preferências da Escala 12x36
+-- -----------------------------------------------------------------------------
+create table if not exists public.profiles (
+  id uuid primary key references auth.users (id) on delete cascade,
+  display_name text not null default '',
+  shift_reference_date date not null default date '2026-12-01',
+  shift_reference_status text not null default 'folga'
+    check (shift_reference_status in ('folga', 'plantao')),
+  shift_type text not null default 'diurno'
+    check (shift_type in ('diurno', 'noturno', 'personalizado')),
+  shift_start_time text not null default '07:00',
+  shift_end_time text not null default '19:00',
+  created_at timestamptz not null default timezone('utc', now()),
+  updated_at timestamptz not null default timezone('utc', now())
+);
+
+drop trigger if exists set_profiles_updated_at on public.profiles;
+create trigger set_profiles_updated_at
+  before update on public.profiles
+  for each row execute function public.handle_updated_at();
+
+-- Cria automaticamente o perfil quando um novo usuário se cadastra
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  insert into public.profiles (id, display_name)
+  values (
+    new.id,
+    coalesce(new.raw_user_meta_data ->> 'display_name', split_part(new.email, '@', 1), '')
+  )
+  on conflict (id) do nothing;
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute function public.handle_new_user();
+
+-- -----------------------------------------------------------------------------
+-- 2. Entradas do Diário (uma página por data e usuário)
+-- -----------------------------------------------------------------------------
+create table if not exists public.journal_entries (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  entry_date date not null,
+  title text not null default '',
+  content text not null default '',
+  gratitude text not null default '',
+  highlights text not null default '',
+  mood text null
+    check (mood is null or mood in ('radiante', 'sereno', 'neutro', 'cansado', 'sobrecarregado')),
+  energy smallint null
+    check (energy is null or (energy >= 1 and energy <= 5)),
+  is_favorite boolean not null default false,
+  tags text[] not null default '{}',
+  created_at timestamptz not null default timezone('utc', now()),
+  updated_at timestamptz not null default timezone('utc', now()),
+  unique (user_id, entry_date)
+);
+
+create index if not exists idx_journal_entries_user_date
+  on public.journal_entries (user_id, entry_date desc);
+
+drop trigger if exists set_journal_entries_updated_at on public.journal_entries;
+create trigger set_journal_entries_updated_at
+  before update on public.journal_entries
+  for each row execute function public.handle_updated_at();
+
+-- -----------------------------------------------------------------------------
+-- 3. Tarefas & Intenções do Dia
+-- -----------------------------------------------------------------------------
+create table if not exists public.daily_tasks (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  task_date date not null,
+  text text not null,
+  completed boolean not null default false,
+  priority text not null default 'media'
+    check (priority in ('alta', 'media', 'baixa')),
+  position integer not null default 0,
+  created_at timestamptz not null default timezone('utc', now()),
+  updated_at timestamptz not null default timezone('utc', now())
+);
+
+create index if not exists idx_daily_tasks_user_date
+  on public.daily_tasks (user_id, task_date);
+
+drop trigger if exists set_daily_tasks_updated_at on public.daily_tasks;
+create trigger set_daily_tasks_updated_at
+  before update on public.daily_tasks
+  for each row execute function public.handle_updated_at();
+
+-- -----------------------------------------------------------------------------
+-- 4. Hábitos Recorrentes (com filtro para Todos, Folga ou Plantão)
+-- -----------------------------------------------------------------------------
+create table if not exists public.habits (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  name text not null,
+  category text not null default 'bem-estar',
+  schedule_scope text not null default 'todos'
+    check (schedule_scope in ('todos', 'folga', 'plantao')),
+  accent_color text not null default '#3D6B59',
+  archived boolean not null default false,
+  created_at timestamptz not null default timezone('utc', now()),
+  updated_at timestamptz not null default timezone('utc', now())
+);
+
+create index if not exists idx_habits_user
+  on public.habits (user_id, archived);
+
+drop trigger if exists set_habits_updated_at on public.habits;
+create trigger set_habits_updated_at
+  before update on public.habits
+  for each row execute function public.handle_updated_at();
+
+-- -----------------------------------------------------------------------------
+-- 5. Registros Diários de Hábitos
+-- -----------------------------------------------------------------------------
+create table if not exists public.habit_logs (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  habit_id uuid not null references public.habits (id) on delete cascade,
+  log_date date not null,
+  completed boolean not null default true,
+  created_at timestamptz not null default timezone('utc', now()),
+  unique (user_id, habit_id, log_date)
+);
+
+create index if not exists idx_habit_logs_user_date
+  on public.habit_logs (user_id, log_date desc);
+
+-- -----------------------------------------------------------------------------
+-- 6. Exceções / Ajustes Pontuais da Escala 12x36 (Trocas, Férias, etc.)
+-- -----------------------------------------------------------------------------
+create table if not exists public.shift_overrides (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  override_date date not null,
+  status text not null
+    check (status in ('plantao', 'folga', 'ferias', 'troca_plantao', 'troca_folga')),
+  note text not null default '',
+  created_at timestamptz not null default timezone('utc', now()),
+  updated_at timestamptz not null default timezone('utc', now()),
+  unique (user_id, override_date)
+);
+
+create index if not exists idx_shift_overrides_user_date
+  on public.shift_overrides (user_id, override_date);
+
+drop trigger if exists set_shift_overrides_updated_at on public.shift_overrides;
+create trigger set_shift_overrides_updated_at
+  before update on public.shift_overrides
+  for each row execute function public.handle_updated_at();
+
+-- =============================================================================
+-- ROW LEVEL SECURITY (RLS) — Isolamento Total por Usuário
+-- =============================================================================
+
+alter table public.profiles enable row level security;
+alter table public.journal_entries enable row level security;
+alter table public.daily_tasks enable row level security;
+alter table public.habits enable row level security;
+alter table public.habit_logs enable row level security;
+alter table public.shift_overrides enable row level security;
+
+-- Policies: profiles
+drop policy if exists "profiles_select_own" on public.profiles;
+create policy "profiles_select_own"
+  on public.profiles for select
+  using ((select auth.uid()) = id);
+
+drop policy if exists "profiles_insert_own" on public.profiles;
+create policy "profiles_insert_own"
+  on public.profiles for insert
+  with check ((select auth.uid()) = id);
+
+drop policy if exists "profiles_update_own" on public.profiles;
+create policy "profiles_update_own"
+  on public.profiles for update
+  using ((select auth.uid()) = id)
+  with check ((select auth.uid()) = id);
+
+drop policy if exists "profiles_delete_own" on public.profiles;
+create policy "profiles_delete_own"
+  on public.profiles for delete
+  using ((select auth.uid()) = id);
+
+-- Policies: journal_entries
+drop policy if exists "journal_entries_select_own" on public.journal_entries;
+create policy "journal_entries_select_own"
+  on public.journal_entries for select
+  using ((select auth.uid()) = user_id);
+
+drop policy if exists "journal_entries_insert_own" on public.journal_entries;
+create policy "journal_entries_insert_own"
+  on public.journal_entries for insert
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "journal_entries_update_own" on public.journal_entries;
+create policy "journal_entries_update_own"
+  on public.journal_entries for update
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "journal_entries_delete_own" on public.journal_entries;
+create policy "journal_entries_delete_own"
+  on public.journal_entries for delete
+  using ((select auth.uid()) = user_id);
+
+-- Policies: daily_tasks
+drop policy if exists "daily_tasks_select_own" on public.daily_tasks;
+create policy "daily_tasks_select_own"
+  on public.daily_tasks for select
+  using ((select auth.uid()) = user_id);
+
+drop policy if exists "daily_tasks_insert_own" on public.daily_tasks;
+create policy "daily_tasks_insert_own"
+  on public.daily_tasks for insert
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "daily_tasks_update_own" on public.daily_tasks;
+create policy "daily_tasks_update_own"
+  on public.daily_tasks for update
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "daily_tasks_delete_own" on public.daily_tasks;
+create policy "daily_tasks_delete_own"
+  on public.daily_tasks for delete
+  using ((select auth.uid()) = user_id);
+
+-- Policies: habits
+drop policy if exists "habits_select_own" on public.habits;
+create policy "habits_select_own"
+  on public.habits for select
+  using ((select auth.uid()) = user_id);
+
+drop policy if exists "habits_insert_own" on public.habits;
+create policy "habits_insert_own"
+  on public.habits for insert
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "habits_update_own" on public.habits;
+create policy "habits_update_own"
+  on public.habits for update
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "habits_delete_own" on public.habits;
+create policy "habits_delete_own"
+  on public.habits for delete
+  using ((select auth.uid()) = user_id);
+
+-- Policies: habit_logs
+drop policy if exists "habit_logs_select_own" on public.habit_logs;
+create policy "habit_logs_select_own"
+  on public.habit_logs for select
+  using ((select auth.uid()) = user_id);
+
+drop policy if exists "habit_logs_insert_own" on public.habit_logs;
+create policy "habit_logs_insert_own"
+  on public.habit_logs for insert
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "habit_logs_update_own" on public.habit_logs;
+create policy "habit_logs_update_own"
+  on public.habit_logs for update
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "habit_logs_delete_own" on public.habit_logs;
+create policy "habit_logs_delete_own"
+  on public.habit_logs for delete
+  using ((select auth.uid()) = user_id);
+
+-- Policies: shift_overrides
+drop policy if exists "shift_overrides_select_own" on public.shift_overrides;
+create policy "shift_overrides_select_own"
+  on public.shift_overrides for select
+  using ((select auth.uid()) = user_id);
+
+drop policy if exists "shift_overrides_insert_own" on public.shift_overrides;
+create policy "shift_overrides_insert_own"
+  on public.shift_overrides for insert
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "shift_overrides_update_own" on public.shift_overrides;
+create policy "shift_overrides_update_own"
+  on public.shift_overrides for update
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "shift_overrides_delete_own" on public.shift_overrides;
+create policy "shift_overrides_delete_own"
+  on public.shift_overrides for delete
+  using ((select auth.uid()) = user_id);
