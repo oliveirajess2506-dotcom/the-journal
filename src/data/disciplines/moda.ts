@@ -467,6 +467,29 @@ export const MODA_DISCIPLINE: Discipline = {
           completed: false,
           mastery: 'para_revisar',
         },
+        {
+          id: 'les-moda-brasil',
+          title: 'Moda Brasileira: Clima Tropical, Artesanato e Identidade Autoral',
+          durationMinutes: 45,
+          learnContent:
+            'A moda brasileira construiu uma trajetória própria ao deixar de apenas copiar o calendário europeu de inverno e passar a valorizar clima tropical, cores, fluidez e técnicas artesanais regionais (como renda renascença, bilro, bordados nordestinos e estamparia botânica).\n\nNomes pioneiros como Zuzu Angel — que na década de 1970 uniu referências brasileiras marcantes a um desfile-protesto histórico nos EUA contra a ditadura militar após o desaparecimento de seu filho Stuart Angel — e o amadurecimento do circuito autoral a partir da criação do MorumbiFashion / São Paulo Fashion Week (nos anos 1990) consolidaram uma identidade criativa brasileira reconhecida internacionalmente.',
+          factsVsInterpretations:
+            'Fato histórico: Zuzu Angel realizou em setembro de 1971, em Nova York, um desfile-protesto com estampas de anjos amordaçados, pássaros engaiolados e manchas vermelhas para denunciar internacionalmente o regime militar brasileiro.',
+          observePrompt:
+            'Observe marcas autorais ou peças artesanais brasileiras: como tecidos leves, rendas e modelagens amplas respondem ao nosso clima e cultura?',
+          resources: [],
+          exercises: [
+            {
+              id: 'ex-m-br-1',
+              kind: 'aberta',
+              prompt:
+                'De que maneira a história de Zuzu Angel mostra que a moda também pode ser linguagem política, artística e de memória?',
+            },
+          ],
+          personalNotes: '',
+          completed: false,
+          mastery: 'para_revisar',
+        },
       ],
     },
   ],

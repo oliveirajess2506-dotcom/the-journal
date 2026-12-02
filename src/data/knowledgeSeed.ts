@@ -3,15 +3,12 @@ import type {
   LanguagesState,
   PopCultureCase,
 } from '../types/journal'
-import {
-  COMUNICACAO_DISCIPLINE,
-  FOTOGRAFIA_DISCIPLINE,
-} from './disciplines/fotografiaComunicacao'
-import {
-  GEOPOLITICA_DISCIPLINE,
-  HISTORIA_DISCIPLINE,
-} from './disciplines/historiaGeopolitica'
-import { FRANCES_DISCIPLINE, INGLES_DISCIPLINE } from './disciplines/idiomas'
+import { COMUNICACAO_DISCIPLINE } from './disciplines/comunicacao'
+import { FOTOGRAFIA_DISCIPLINE } from './disciplines/fotografia'
+import { FRANCES_DISCIPLINE } from './disciplines/frances'
+import { GEOPOLITICA_DISCIPLINE } from './disciplines/geopolitica'
+import { HISTORIA_DISCIPLINE } from './disciplines/historia'
+import { INGLES_DISCIPLINE } from './disciplines/ingles'
 import { MODA_DISCIPLINE } from './disciplines/moda'
 
 export const INITIAL_DISCIPLINES: Discipline[] = [
