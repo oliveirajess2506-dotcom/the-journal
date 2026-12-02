@@ -1,3 +1,11 @@
+import { INITIAL_BIBLE_STATE } from '../data/bibleSeed'
+import { INITIAL_RADAR_ITEMS } from '../data/cultureSeed'
+import {
+  INITIAL_DISCIPLINES,
+  INITIAL_LANGUAGES,
+  INITIAL_POP_CULTURE_CASES,
+} from '../data/knowledgeSeed'
+import { DEFAULT_WEEKLY_OFF_SCHEDULE } from '../data/routineDefaults'
 import type {
   DailyTask,
   Habit,
@@ -13,6 +21,23 @@ import { DEFAULT_SHIFT_SETTINGS, resolveShiftDay } from '../utils/shift12x36'
 import { supabase } from './supabaseClient'
 
 const LOCAL_STORAGE_KEY = 'the_journal_store_v1'
+
+export type WorkspaceSectionKey =
+  | 'routine'
+  | 'disciplines'
+  | 'languages'
+  | 'popCultureCases'
+  | 'radarItems'
+  | 'observations'
+  | 'creativeLab'
+  | 'customConnections'
+  | 'bible'
+  | 'courses'
+  | 'personalLibrary'
+  | 'projects'
+  | 'studySessions'
+  | 'preferences'
+  | 'scheduleHistory'
 
 export function createId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -30,55 +55,243 @@ export function createDefaultHabits(): Habit[] {
   return [
     {
       id: createId(),
+      name: 'Momento da Bíblia',
+      category: 'Fé & Estudo',
+      scheduleScope: 'todos',
+      accentColor: '#713E4D',
+      archived: false,
+      createdAt: now,
+    },
+    {
+      id: createId(),
       name: 'Hidratação (2L de água)',
-      category: 'Saúde',
-      scheduleScope: 'todos',
-      accentColor: '#3D6B59',
-      archived: false,
-      createdAt: now,
-    },
-    {
-      id: createId(),
-      name: 'Leitura ou escrita silenciosa',
-      category: 'Mente',
-      scheduleScope: 'todos',
-      accentColor: '#9A7B4F',
-      archived: false,
-      createdAt: now,
-    },
-    {
-      id: createId(),
-      name: 'Preparar marmita e mochila do plantão',
-      category: 'Rotina',
-      scheduleScope: 'plantao',
-      accentColor: '#B4533C',
-      archived: false,
-      createdAt: now,
-    },
-    {
-      id: createId(),
-      name: 'Movimento leve / caminhada ao ar livre',
       category: 'Bem-estar',
+      scheduleScope: 'todos',
+      accentColor: '#3E6053',
+      archived: false,
+      createdAt: now,
+    },
+    {
+      id: createId(),
+      name: 'Exercício físico (30 min)',
+      category: 'Corpo',
       scheduleScope: 'folga',
-      accentColor: '#4A6FA5',
+      accentColor: '#9A7079',
+      archived: false,
+      createdAt: now,
+    },
+    {
+      id: createId(),
+      name: 'Leitura livre no Kindle',
+      category: 'Cultura',
+      scheduleScope: 'folga',
+      accentColor: '#37312F',
       archived: false,
       createdAt: now,
     },
   ]
 }
 
-export function createEmptyStore(displayName = 'Meu Diário'): JournalStoreData {
+export function createEmptyStore(displayName = 'Meu The Journal'): JournalStoreData {
   return {
     profile: {
       id: 'local',
       displayName,
-      shiftSettings: { ...DEFAULT_SHIFT_SETTINGS },
+      shiftSettings: { ...DEFAULT_SHIFT_SETTINGS, scheduleHistory: [] },
     },
     entries: {},
     tasks: [],
     habits: createDefaultHabits(),
     habitLogs: {},
     shiftOverrides: {},
+    routine: {
+      weeklyTemplate: structuredClone(DEFAULT_WEEKLY_OFF_SCHEDULE),
+      dayOverrides: {},
+    },
+    disciplines: structuredClone(INITIAL_DISCIPLINES),
+    languages: structuredClone(INITIAL_LANGUAGES),
+    popCultureCases: structuredClone(INITIAL_POP_CULTURE_CASES),
+    radarItems: structuredClone(INITIAL_RADAR_ITEMS),
+    observations: [
+      {
+        id: 'obs-inicial-1',
+        createdAt: '2026-12-01',
+        title: 'Luz lateral da manhã na janela',
+        kind: 'Ideia fotográfica',
+        content:
+          'Observar como a luz da manhã atravessando a janela cria sombras suaves em superfícies claras — referência prática para testar exposição e composição em casa.',
+        relatedDisciplineId: 'fotografia',
+        tags: ['luz natural', 'editorial'],
+        isFavorite: true,
+      },
+    ],
+    creativeLab: [
+      {
+        id: 'lab-inicial-1',
+        title: 'Editorial Fictício · Outono em Papel & Linho',
+        kind: 'Editorial de Moda',
+        concept:
+          'Explorar texturas de linho, alfaiataria fluida e luz natural difusa inspirada em revistas editoriais independentes — sem objetivo comercial, apenas estudo de olhar.',
+        palette: ['#F5F0E9', '#DCCBC5', '#9A7079', '#713E4D', '#37312F'],
+        references: [
+          {
+            id: 'lref-1',
+            label: 'Acervo fotográfico IMS (referência de luz natural)',
+            url: 'https://ims.com.br',
+          },
+        ],
+        notes: 'Testar enquadramentos fechados de textura + planos abertos com espaço negativo.',
+        status: 'em_exploracao',
+        isFavorite: true,
+        updatedAt: '2026-12-01',
+      },
+    ],
+    customConnections: [],
+    bible: structuredClone(INITIAL_BIBLE_STATE),
+    courses: [],
+    personalLibrary: [
+      {
+        id: 'plib-1',
+        title: 'Entendes o que Lês?',
+        creator: 'Gordon D. Fee & Douglas Stuart',
+        category: 'Livro',
+        subject: 'Estudos Bíblicos & Hermenêutica',
+        status: 'quero_consumir',
+        rating: null,
+        notes: 'Guia de referência para ler cada gênero literário das Escrituras com contexto.',
+        tags: ['Bíblia', 'Hermenêutica'],
+        isFavorite: true,
+        updatedAt: '2026-12-01',
+      },
+      {
+        id: 'plib-2',
+        title: 'Modos de Ver',
+        creator: 'John Berger',
+        category: 'Livro',
+        subject: 'Comunicação, Arte & Imagem',
+        status: 'quero_consumir',
+        rating: null,
+        notes: 'Essencial para conectar fotografia, publicidade e leitura crítica de imagens.',
+        tags: ['Comunicação', 'Visual'],
+        isFavorite: false,
+        updatedAt: '2026-12-01',
+      },
+    ],
+    projects: [
+      {
+        id: 'proj-1',
+        name: 'Ateliê do Quarto & Biblioteca Pessoal',
+        kind: 'Pessoal',
+        description:
+          'Organizar um canto silencioso de leitura, estudos, fotografia e bem-estar para os dias de folga.',
+        objectives:
+          'Criar um ambiente acolhedor, iluminado e funcional que convide à leitura e criatividade.',
+        steps: [
+          { id: 'ps-1', text: 'Definir paleta e iluminação acolhedora', completed: false },
+          { id: 'ps-2', text: 'Separar livros de referência e caderno físico', completed: false },
+        ],
+        references: [],
+        notes: '',
+        status: 'em_andamento',
+        isFavorite: true,
+        history: [{ id: 'ph-1', date: '2026-12-01', note: 'Projeto iniciado no The Journal.' }],
+        updatedAt: '2026-12-01',
+      },
+    ],
+    studySessions: [],
+    preferences: {
+      notificationsEnabled: false,
+      reminderTime: '08:10',
+      gentleMode: true,
+      learnedSummary: '',
+    },
+  }
+}
+
+export function normalizeStoreData(
+  raw: Partial<JournalStoreData> | null | undefined,
+  fallbackName = 'Meu The Journal',
+): JournalStoreData {
+  const base = createEmptyStore(fallbackName)
+  if (!raw || typeof raw !== 'object') return base
+
+  return {
+    profile: {
+      id: raw.profile?.id ?? base.profile.id,
+      displayName: raw.profile?.displayName ?? base.profile.displayName,
+      shiftSettings: {
+        ...DEFAULT_SHIFT_SETTINGS,
+        ...(raw.profile?.shiftSettings ?? {}),
+        scheduleHistory: Array.isArray(raw.profile?.shiftSettings?.scheduleHistory)
+          ? raw.profile.shiftSettings.scheduleHistory
+          : [],
+      },
+    },
+    entries: raw.entries ?? base.entries,
+    tasks: Array.isArray(raw.tasks) ? raw.tasks : base.tasks,
+    habits: Array.isArray(raw.habits) && raw.habits.length > 0 ? raw.habits : base.habits,
+    habitLogs: raw.habitLogs ?? base.habitLogs,
+    shiftOverrides: raw.shiftOverrides ?? base.shiftOverrides,
+    routine: {
+      weeklyTemplate: raw.routine?.weeklyTemplate
+        ? { ...base.routine.weeklyTemplate, ...raw.routine.weeklyTemplate }
+        : base.routine.weeklyTemplate,
+      dayOverrides: raw.routine?.dayOverrides ?? {},
+    },
+    disciplines:
+      Array.isArray(raw.disciplines) && raw.disciplines.length > 0
+        ? raw.disciplines
+        : base.disciplines,
+    languages: {
+      vocab: Array.isArray(raw.languages?.vocab)
+        ? raw.languages.vocab
+        : base.languages.vocab,
+      dialogues: Array.isArray(raw.languages?.dialogues)
+        ? raw.languages.dialogues
+        : base.languages.dialogues,
+    },
+    popCultureCases:
+      Array.isArray(raw.popCultureCases) && raw.popCultureCases.length > 0
+        ? raw.popCultureCases
+        : base.popCultureCases,
+    radarItems:
+      Array.isArray(raw.radarItems) && raw.radarItems.length > 0
+        ? raw.radarItems
+        : base.radarItems,
+    observations: Array.isArray(raw.observations)
+      ? raw.observations
+      : base.observations,
+    creativeLab: Array.isArray(raw.creativeLab) ? raw.creativeLab : base.creativeLab,
+    customConnections: Array.isArray(raw.customConnections)
+      ? raw.customConnections
+      : [],
+    bible: {
+      studies: Array.isArray(raw.bible?.studies)
+        ? raw.bible.studies
+        : base.bible.studies,
+      customCrossRefs: Array.isArray(raw.bible?.customCrossRefs)
+        ? raw.bible.customCrossRefs
+        : [],
+      customDictionary: Array.isArray(raw.bible?.customDictionary)
+        ? raw.bible.customDictionary
+        : [],
+      customReferences: Array.isArray(raw.bible?.customReferences)
+        ? raw.bible.customReferences
+        : [],
+      translationComparisons: Array.isArray(raw.bible?.translationComparisons)
+        ? raw.bible.translationComparisons
+        : base.bible.translationComparisons,
+    },
+    courses: Array.isArray(raw.courses) ? raw.courses : [],
+    personalLibrary: Array.isArray(raw.personalLibrary)
+      ? raw.personalLibrary
+      : base.personalLibrary,
+    projects: Array.isArray(raw.projects) ? raw.projects : base.projects,
+    studySessions: Array.isArray(raw.studySessions) ? raw.studySessions : [],
+    preferences: {
+      ...base.preferences,
+      ...(raw.preferences ?? {}),
+    },
   }
 }
 
@@ -91,22 +304,7 @@ export function loadLocalStore(): JournalStoreData {
       return initial
     }
     const parsed = JSON.parse(raw) as Partial<JournalStoreData>
-    const base = createEmptyStore()
-    return {
-      profile: {
-        id: parsed.profile?.id ?? 'local',
-        displayName: parsed.profile?.displayName ?? base.profile.displayName,
-        shiftSettings: {
-          ...DEFAULT_SHIFT_SETTINGS,
-          ...(parsed.profile?.shiftSettings ?? {}),
-        },
-      },
-      entries: parsed.entries ?? {},
-      tasks: Array.isArray(parsed.tasks) ? parsed.tasks : [],
-      habits: Array.isArray(parsed.habits) ? parsed.habits : base.habits,
-      habitLogs: parsed.habitLogs ?? {},
-      shiftOverrides: parsed.shiftOverrides ?? {},
-    }
+    return normalizeStoreData(parsed)
   } catch {
     return createEmptyStore()
   }
@@ -125,8 +323,44 @@ export function hasLocalUserContent(data: JournalStoreData): boolean {
     Object.keys(data.entries).length > 0 ||
     data.tasks.length > 0 ||
     Object.keys(data.habitLogs).length > 0 ||
-    Object.keys(data.shiftOverrides).length > 0
+    Object.keys(data.shiftOverrides).length > 0 ||
+    data.observations.length > 1 ||
+    data.courses.length > 0 ||
+    data.bible.studies.length > 1
   )
+}
+
+/**
+ * Comprime imagens enviadas pelo usuário para armazenamento leve no banco/localStorage.
+ */
+export function compressImageFileToDataUrl(
+  file: File,
+  maxWidth = 900,
+  quality = 0.78,
+): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onerror = () => reject(new Error('Não foi possível ler a imagem.'))
+    reader.onload = () => {
+      const img = new Image()
+      img.onerror = () => reject(new Error('Formato de imagem inválido.'))
+      img.onload = () => {
+        const scale = Math.min(1, maxWidth / img.width)
+        const canvas = document.createElement('canvas')
+        canvas.width = Math.round(img.width * scale)
+        canvas.height = Math.round(img.height * scale)
+        const ctx = canvas.getContext('2d')
+        if (!ctx) {
+          resolve(String(reader.result))
+          return
+        }
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+        resolve(canvas.toDataURL('image/jpeg', quality))
+      }
+      img.src = String(reader.result)
+    }
+    reader.readAsDataURL(file)
+  })
 }
 
 // =============================================================================
@@ -189,6 +423,11 @@ interface DbOverrideRow {
   note: string
 }
 
+interface DbSectionRow {
+  section_key: string
+  payload: unknown
+}
+
 export async function loadCloudStore(
   userId: string,
   fallbackDisplayName: string,
@@ -204,6 +443,7 @@ export async function loadCloudStore(
     habitsRes,
     logsRes,
     overridesRes,
+    sectionsRes,
   ] = await Promise.all([
     supabase.from('profiles').select('*').eq('id', userId).maybeSingle(),
     supabase
@@ -228,6 +468,10 @@ export async function loadCloudStore(
       .eq('user_id', userId)
       .eq('completed', true),
     supabase.from('shift_overrides').select('*').eq('user_id', userId),
+    supabase
+      .from('workspace_sections')
+      .select('section_key, payload')
+      .eq('user_id', userId),
   ])
 
   if (profileRes.error) throw profileRes.error
@@ -236,6 +480,14 @@ export async function loadCloudStore(
   if (habitsRes.error) throw habitsRes.error
   if (logsRes.error) throw logsRes.error
   if (overridesRes.error) throw overridesRes.error
+
+  // Se workspace_sections ainda não foi criada no banco antigo do usuário, não quebra o app
+  const sectionMap: Record<string, unknown> = {}
+  if (!sectionsRes.error && Array.isArray(sectionsRes.data)) {
+    for (const row of sectionsRes.data as DbSectionRow[]) {
+      sectionMap[row.section_key] = row.payload
+    }
+  }
 
   let profileRow = profileRes.data as DbProfileRow | null
   if (!profileRow) {
@@ -260,12 +512,18 @@ export async function loadCloudStore(
     id: profileRow.id,
     displayName: profileRow.display_name || fallbackDisplayName,
     shiftSettings: {
-      referenceDate: profileRow.shift_reference_date || DEFAULT_SHIFT_SETTINGS.referenceDate,
+      referenceDate:
+        profileRow.shift_reference_date || DEFAULT_SHIFT_SETTINGS.referenceDate,
       referenceStatus:
         profileRow.shift_reference_status || DEFAULT_SHIFT_SETTINGS.referenceStatus,
       shiftType: profileRow.shift_type || DEFAULT_SHIFT_SETTINGS.shiftType,
-      shiftStartTime: profileRow.shift_start_time || DEFAULT_SHIFT_SETTINGS.shiftStartTime,
-      shiftEndTime: profileRow.shift_end_time || DEFAULT_SHIFT_SETTINGS.shiftEndTime,
+      shiftStartTime:
+        profileRow.shift_start_time || DEFAULT_SHIFT_SETTINGS.shiftStartTime,
+      shiftEndTime:
+        profileRow.shift_end_time || DEFAULT_SHIFT_SETTINGS.shiftEndTime,
+      scheduleHistory: Array.isArray(sectionMap.scheduleHistory)
+        ? (sectionMap.scheduleHistory as ShiftSettings['scheduleHistory'])
+        : [],
     },
   }
 
@@ -305,7 +563,6 @@ export async function loadCloudStore(
     createdAt: row.created_at,
   }))
 
-  // Se for uma conta nova sem hábitos, cria os hábitos sugeridos iniciais
   if (habits.length === 0) {
     const starter = createDefaultHabits()
     const { data: insertedHabits, error: starterErr } = await supabase
@@ -352,14 +609,58 @@ export async function loadCloudStore(
     }
   }
 
-  return {
-    profile,
-    entries,
-    tasks,
-    habits,
-    habitLogs,
-    shiftOverrides,
-  }
+  return normalizeStoreData(
+    {
+      profile,
+      entries,
+      tasks,
+      habits,
+      habitLogs,
+      shiftOverrides,
+      routine: sectionMap.routine as JournalStoreData['routine'] | undefined,
+      disciplines: sectionMap.disciplines as JournalStoreData['disciplines'] | undefined,
+      languages: sectionMap.languages as JournalStoreData['languages'] | undefined,
+      popCultureCases: sectionMap.popCultureCases as
+        | JournalStoreData['popCultureCases']
+        | undefined,
+      radarItems: sectionMap.radarItems as JournalStoreData['radarItems'] | undefined,
+      observations: sectionMap.observations as
+        | JournalStoreData['observations']
+        | undefined,
+      creativeLab: sectionMap.creativeLab as JournalStoreData['creativeLab'] | undefined,
+      customConnections: sectionMap.customConnections as
+        | JournalStoreData['customConnections']
+        | undefined,
+      bible: sectionMap.bible as JournalStoreData['bible'] | undefined,
+      courses: sectionMap.courses as JournalStoreData['courses'] | undefined,
+      personalLibrary: sectionMap.personalLibrary as
+        | JournalStoreData['personalLibrary']
+        | undefined,
+      projects: sectionMap.projects as JournalStoreData['projects'] | undefined,
+      studySessions: sectionMap.studySessions as
+        | JournalStoreData['studySessions']
+        | undefined,
+      preferences: sectionMap.preferences as JournalStoreData['preferences'] | undefined,
+    },
+    fallbackDisplayName,
+  )
+}
+
+export async function cloudUpsertSection(
+  userId: string,
+  sectionKey: WorkspaceSectionKey,
+  payload: unknown,
+): Promise<void> {
+  if (!supabase) return
+  const { error } = await supabase.from('workspace_sections').upsert(
+    {
+      user_id: userId,
+      section_key: sectionKey,
+      payload,
+    },
+    { onConflict: 'user_id,section_key' },
+  )
+  if (error) throw error
 }
 
 export async function cloudUpsertProfile(
@@ -378,6 +679,11 @@ export async function cloudUpsertProfile(
     shift_end_time: shiftSettings.shiftEndTime,
   })
   if (error) throw error
+  await cloudUpsertSection(
+    userId,
+    'scheduleHistory',
+    shiftSettings.scheduleHistory ?? [],
+  )
 }
 
 export async function cloudUpsertEntry(
@@ -514,7 +820,7 @@ export async function cloudDeleteShiftOverride(
 }
 
 /**
- * Importa entradas, tarefas e exceções locais para a conta em nuvem do usuário.
+ * Importa todos os dados locais para a conta em nuvem do usuário.
  */
 export async function migrateLocalToCloud(
   userId: string,
@@ -575,11 +881,40 @@ export async function migrateLocalToCloud(
     syncedCount += overrides.length
   }
 
+  const sectionKeys: WorkspaceSectionKey[] = [
+    'routine',
+    'disciplines',
+    'languages',
+    'popCultureCases',
+    'radarItems',
+    'observations',
+    'creativeLab',
+    'customConnections',
+    'bible',
+    'courses',
+    'personalLibrary',
+    'projects',
+    'studySessions',
+    'preferences',
+  ]
+
+  const rows = sectionKeys.map((key) => ({
+    user_id: userId,
+    section_key: key,
+    payload: localData[key as keyof JournalStoreData],
+  }))
+
+  const { error: secError } = await supabase
+    .from('workspace_sections')
+    .upsert(rows, { onConflict: 'user_id,section_key' })
+  if (secError) throw secError
+  syncedCount += rows.length
+
   return syncedCount
 }
 
 // =============================================================================
-// EXPORTAÇÃO DE BACKUP (JSON e Markdown)
+// EXPORTAÇÃO EDITORIAL (Markdown) & BACKUP COMPLETO (JSON)
 // =============================================================================
 
 export function exportJournalAsMarkdown(data: JournalStoreData): string {
@@ -588,7 +923,7 @@ export function exportJournalAsMarkdown(data: JournalStoreData): string {
   )
 
   const lines: string[] = [
-    `# The Journal — ${data.profile.displayName || 'Backup Pessoal'}`,
+    `# The Journal — ${data.profile.displayName || 'Acervo Pessoal'}`,
     '',
     `Exportado em: ${new Date().toLocaleString('pt-BR')}`,
     `Referência 12×36: ${formatDateCompactPtBr(data.profile.shiftSettings.referenceDate)} = ${data.profile.shiftSettings.referenceStatus.toUpperCase()}`,
@@ -597,39 +932,51 @@ export function exportJournalAsMarkdown(data: JournalStoreData): string {
     '',
   ]
 
-  if (sortedEntries.length === 0) {
-    lines.push('_Nenhuma página do diário registrada ainda._')
+  if (data.preferences.learnedSummary.trim()) {
+    lines.push('## O que eu aprendi até aqui', '', data.preferences.learnedSummary.trim(), '', '---', '')
   }
 
-  for (const entry of sortedEntries) {
-    const shift = resolveShiftDay(
-      entry.entryDate,
-      data.profile.shiftSettings,
-      data.shiftOverrides,
-    )
-    lines.push(`## ${formatDateLongPtBr(entry.entryDate)} (${shift.label})`)
-    if (entry.title.trim()) {
-      lines.push(`### ${entry.title.trim()}`)
+  lines.push('## Diário Pessoal', '')
+  if (sortedEntries.length === 0) {
+    lines.push('_Nenhuma página do diário registrada ainda._', '')
+  } else {
+    for (const entry of sortedEntries) {
+      const shift = resolveShiftDay(
+        entry.entryDate,
+        data.profile.shiftSettings,
+        data.shiftOverrides,
+      )
+      lines.push(`### ${formatDateLongPtBr(entry.entryDate)} (${shift.label})`)
+      if (entry.title.trim()) lines.push(`**${entry.title.trim()}**`)
+      if (entry.content.trim()) lines.push('', entry.content.trim())
+      if (entry.gratitude.trim()) lines.push('', `**Gratidão:** ${entry.gratitude.trim()}`)
+      if (entry.highlights.trim()) lines.push('', `**Destaques:** ${entry.highlights.trim()}`)
+      lines.push('', '---', '')
     }
-    const meta: string[] = []
-    if (entry.mood) meta.push(`Humor: ${entry.mood}`)
-    if (entry.energy) meta.push(`Energia: ${entry.energy}/5`)
-    if (entry.isFavorite) meta.push('Favorito')
-    if (meta.length > 0) lines.push(`> ${meta.join(' · ')}`)
-    lines.push('')
-    if (entry.content.trim()) {
-      lines.push(entry.content.trim())
-      lines.push('')
-    }
-    if (entry.gratitude.trim()) {
-      lines.push(`**Gratidão:** ${entry.gratitude.trim()}`)
-      lines.push('')
-    }
-    if (entry.highlights.trim()) {
-      lines.push(`**Destaques:** ${entry.highlights.trim()}`)
-      lines.push('')
+  }
+
+  if (data.observations.length > 0) {
+    lines.push('## Caderno de Observações', '')
+    for (const obs of data.observations) {
+      lines.push(`### ${obs.title} (${obs.kind} · ${obs.createdAt})`, '', obs.content, '')
+      if (obs.quote) lines.push(`> "${obs.quote}"`, '')
     }
     lines.push('---', '')
+  }
+
+  if (data.bible.studies.length > 0) {
+    lines.push('## Estudos Bíblicos', '')
+    for (const st of data.bible.studies) {
+      lines.push(`### ${st.title} — ${st.passage}`, '')
+      if (st.myInitialUnderstanding)
+        lines.push(`**Meu entendimento:** ${st.myInitialUnderstanding}`, '')
+      if (st.historicalContext)
+        lines.push(`**Contexto histórico:** ${st.historicalContext}`, '')
+      if (st.theologicalInterpretation)
+        lines.push(`**Interpretação teológica:** ${st.theologicalInterpretation}`, '')
+      if (st.commentatorsNotes)
+        lines.push(`**Comentaristas:** ${st.commentatorsNotes}`, '')
+    }
   }
 
   return lines.join('\n')

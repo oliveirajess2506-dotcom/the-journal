@@ -1358,3 +1358,496 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ============================================================================
+   EXTENSÕES EDITORIAIS DA PLATAFORMA COMPLETA THE JOURNAL
+   ============================================================================ */
+
+.sidebar {
+  overflow-y: auto;
+}
+
+.sidebar-group-title {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--malva);
+  padding: 12px 10px 4px;
+}
+
+.sidebar-search-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  margin-top: 14px;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-hairline);
+  font-size: 0.82rem;
+  color: var(--ink-muted);
+  transition: all var(--transition-fast);
+}
+
+.sidebar-search-btn:hover {
+  border-color: var(--border-strong);
+  color: var(--ink-primary);
+}
+
+.kbd-hint {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--bg-paper);
+  border: 1px solid var(--border-hairline);
+}
+
+.nav-item--active {
+  background: var(--vinho);
+  color: var(--offwhite);
+}
+
+.nav-item--active:hover {
+  background: var(--accent-primary-hover);
+  color: var(--offwhite);
+}
+
+/* Hero Editorial Fotográfico */
+.editorial-hero {
+  position: relative;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  border: 1px solid var(--border-hairline);
+  box-shadow: var(--shadow-paper);
+  margin-bottom: 24px;
+  min-height: 220px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(240px, 1fr);
+  background: var(--bg-paper);
+}
+
+.editorial-hero-body {
+  padding: 28px 30px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.editorial-hero-media {
+  position: relative;
+  min-height: 200px;
+  overflow: hidden;
+  background: var(--bege);
+}
+
+.editorial-hero-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.editorial-quote {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 1.25rem;
+  color: var(--vinho);
+  line-height: 1.35;
+}
+
+/* Grids Responsivos do Dashboard e Módulos */
+.editorial-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  align-items: start;
+}
+
+.editorial-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  align-items: start;
+}
+
+.editorial-grid-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+
+/* Blocos de Rotina Inteligente */
+.routine-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.routine-block {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 13px 15px;
+  border-radius: var(--radius-md);
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-hairline);
+  transition: border-color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.routine-block--estudo {
+  border-left: 3px solid var(--vinho);
+}
+
+.routine-block--biblia {
+  border-left: 3px solid var(--malva);
+}
+
+.routine-block--done {
+  opacity: 0.64;
+  background: var(--folga-bg);
+}
+
+.routine-block--skipped {
+  opacity: 0.5;
+  text-decoration: line-through;
+}
+
+.routine-time {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--vinho);
+  min-width: 96px;
+  flex-shrink: 0;
+  padding-top: 2px;
+}
+
+.routine-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.routine-title {
+  font-weight: 600;
+  font-size: 0.93rem;
+  color: var(--ink-primary);
+}
+
+.routine-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+/* Cards de Disciplinas */
+.discipline-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 20px;
+  border-radius: var(--radius-md);
+  background: var(--bg-paper);
+  border: 1px solid var(--border-hairline);
+  box-shadow: var(--shadow-paper);
+  text-align: left;
+  width: 100%;
+  transition: transform var(--transition-fast), border-color var(--transition-fast);
+}
+
+.discipline-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--malva);
+}
+
+.discipline-accent-bar {
+  height: 4px;
+  width: 44px;
+  border-radius: var(--radius-pill);
+}
+
+.discipline-title {
+  font-family: var(--font-display);
+  font-size: 1.45rem;
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+/* Leitor de Aula em 3 Etapas */
+.stage-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.stage-tab {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-canvas);
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  text-align: center;
+  transition: all var(--transition-fast);
+}
+
+.stage-tab--active {
+  background: var(--vinho);
+  border-color: var(--vinho);
+  color: var(--offwhite);
+}
+
+.lesson-prose {
+  font-family: var(--font-serif);
+  font-size: 1.04rem;
+  line-height: 1.82;
+  color: var(--ink-primary);
+  white-space: pre-line;
+}
+
+.exercise-card {
+  padding: 16px;
+  border-radius: var(--radius-md);
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.exercise-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-paper);
+  font-size: 0.89rem;
+  transition: all var(--transition-fast);
+}
+
+.exercise-option:hover {
+  border-color: var(--malva);
+}
+
+.exercise-option--correct {
+  background: var(--folga-bg);
+  border-color: var(--folga-border);
+  color: var(--folga-ink);
+}
+
+.exercise-option--wrong {
+  background: var(--danger-bg);
+  border-color: #e6bfc5;
+  color: var(--danger-ink);
+}
+
+/* Linha do Tempo & Mapa de Conexões */
+.timeline-rail {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding-left: 22px;
+  border-left: 2px solid var(--bege);
+}
+
+.timeline-node {
+  position: relative;
+}
+
+.timeline-node::before {
+  content: '';
+  position: absolute;
+  left: -29px;
+  top: 22px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--vinho);
+  border: 2px solid var(--offwhite);
+}
+
+.connection-graph-box {
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  overflow: hidden;
+}
+
+/* Moodboard & Swatches */
+.palette-strip {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.palette-swatch {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  border: 1px solid rgba(55, 49, 47, 0.16);
+}
+
+.media-thumb {
+  width: 100%;
+  max-height: 220px;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-hairline);
+}
+
+/* Camadas do Estudo Bíblico */
+.bible-layer {
+  padding: 16px 18px;
+  border-radius: var(--radius-md);
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-hairline);
+  border-left: 3px solid var(--malva);
+}
+
+.bible-layer--primary {
+  border-left-color: var(--vinho);
+  background: var(--bg-paper);
+}
+
+/* Drawer Mobile ("Mais") & Busca Global */
+.mobile-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(55, 49, 47, 0.45);
+  backdrop-filter: blur(4px);
+  z-index: 55;
+  display: flex;
+  align-items: flex-end;
+}
+
+.mobile-drawer-sheet {
+  width: 100%;
+  max-height: 82dvh;
+  overflow-y: auto;
+  background: var(--bg-paper);
+  border-top-left-radius: 22px;
+  border-top-right-radius: 22px;
+  border-top: 1px solid var(--border-hairline);
+  padding: 20px 18px calc(24px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.drawer-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.drawer-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-canvas);
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+  text-align: left;
+}
+
+.drawer-item--active {
+  background: var(--vinho);
+  border-color: var(--vinho);
+  color: var(--offwhite);
+}
+
+.search-modal-card {
+  max-width: 620px;
+  max-height: 82dvh;
+  overflow-y: auto;
+}
+
+.search-result-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 11px 13px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-canvas);
+  text-align: left;
+  transition: border-color var(--transition-fast);
+}
+
+.search-result-row:hover {
+  border-color: var(--vinho);
+  background: var(--bg-paper);
+}
+
+/* Barras de Progresso Serena */
+.bar-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.bar-row-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.85rem;
+}
+
+@media (max-width: 960px) {
+  .editorial-hero {
+    grid-template-columns: 1fr;
+  }
+
+  .editorial-hero-body {
+    padding: 20px;
+  }
+
+  .editorial-hero-media {
+    max-height: 170px;
+    order: -1;
+  }
+
+  .editorial-grid-2,
+  .editorial-grid-3,
+  .editorial-grid-main {
+    grid-template-columns: 1fr;
+  }
+
+  .routine-block {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .routine-time {
+    min-width: auto;
+  }
+}
+
+@media (max-width: 540px) {
+  .stage-tabs {
+    grid-template-columns: 1fr;
+  }
+}

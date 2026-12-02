@@ -128,7 +128,7 @@ create table if not exists public.habits (
   category text not null default 'bem-estar',
   schedule_scope text not null default 'todos'
     check (schedule_scope in ('todos', 'folga', 'plantao')),
-  accent_color text not null default '#3D6B59',
+  accent_color text not null default '#713E4D',
   archived boolean not null default false,
   created_at timestamptz not null default timezone('utc', now()),
   updated_at timestamptz not null default timezone('utc', now())
@@ -181,6 +181,28 @@ create trigger set_shift_overrides_updated_at
   before update on public.shift_overrides
   for each row execute function public.handle_updated_at();
 
+-- -----------------------------------------------------------------------------
+-- 7. Módulos Integrados da Plataforma (Rotina, Biblioteca, Bíblia, Radar,
+--    Observações, Lab Criativo, Cursos, Acervo, Projetos, Revisões, Histórico)
+-- -----------------------------------------------------------------------------
+create table if not exists public.workspace_sections (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  section_key text not null,
+  payload jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default timezone('utc', now()),
+  updated_at timestamptz not null default timezone('utc', now()),
+  unique (user_id, section_key)
+);
+
+create index if not exists idx_workspace_sections_user_key
+  on public.workspace_sections (user_id, section_key);
+
+drop trigger if exists set_workspace_sections_updated_at on public.workspace_sections;
+create trigger set_workspace_sections_updated_at
+  before update on public.workspace_sections
+  for each row execute function public.handle_updated_at();
+
 -- =============================================================================
 -- ROW LEVEL SECURITY (RLS) — Isolamento Total por Usuário
 -- =============================================================================
@@ -191,6 +213,7 @@ alter table public.daily_tasks enable row level security;
 alter table public.habits enable row level security;
 alter table public.habit_logs enable row level security;
 alter table public.shift_overrides enable row level security;
+alter table public.workspace_sections enable row level security;
 
 -- Policies: profiles
 drop policy if exists "profiles_select_own" on public.profiles;
@@ -322,4 +345,26 @@ create policy "shift_overrides_update_own"
 drop policy if exists "shift_overrides_delete_own" on public.shift_overrides;
 create policy "shift_overrides_delete_own"
   on public.shift_overrides for delete
+  using ((select auth.uid()) = user_id);
+
+-- Policies: workspace_sections
+drop policy if exists "workspace_sections_select_own" on public.workspace_sections;
+create policy "workspace_sections_select_own"
+  on public.workspace_sections for select
+  using ((select auth.uid()) = user_id);
+
+drop policy if exists "workspace_sections_insert_own" on public.workspace_sections;
+create policy "workspace_sections_insert_own"
+  on public.workspace_sections for insert
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "workspace_sections_update_own" on public.workspace_sections;
+create policy "workspace_sections_update_own"
+  on public.workspace_sections for update
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "workspace_sections_delete_own" on public.workspace_sections;
+create policy "workspace_sections_delete_own"
+  on public.workspace_sections for delete
   using ((select auth.uid()) = user_id);

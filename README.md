@@ -1,39 +1,38 @@
-# The Journal
+# The Journal — Biblioteca Pessoal Viva, Estudos & Rotina 12×36
 
-Diário editorial pessoal, planejador diário, rastreador de hábitos e calendário de **escala 12×36** com arquitetura multiusuário em nuvem via **Supabase** e publicação automática no **GitHub Pages**.
+Plataforma pessoal editorial de organização, estudos, cultura, criatividade, fé e desenvolvimento intelectual construída em **Vite + React + TypeScript + Vanilla CSS**, com persistência multiusuário em nuvem via **Supabase (RLS)** e publicação automática no **GitHub Pages**.
 
-## Principais Recursos
+## Identidade Visual
 
-- **Diário Editorial do Dia**: Escrita livre, título do dia, gratidão, anotações do plantão ou descanso, humor, nível de energia e marcação de favoritos.
-- **Escala 12×36 Integrada**:
-  - Regra padrão oficial: **`01/12/2026 = FOLGA`** (`02/12/2026 = PLANTÃO`, `03/12/2026 = FOLGA`, alternando com matemática civil em UTC imune a fuso horário e anos bissextos).
-  - Calendário mensal completo com resumo de plantões, folgas, horas previstas e ajustes pontuais (trocas de plantão, férias).
-- **Intenções & Tarefas Diárias**: Checklist com prioridade e barra de progresso por data.
-- **Hábitos Adaptados ao 12×36**: Crie hábitos para *Todos os dias*, *Apenas Folgas* ou *Apenas Plantões* com acompanhamento dos últimos 14 dias.
-- **Arquivo, Busca & Backup**: Filtre por texto, humor, favoritos ou tipo de dia e exporte em `.md` ou `.json`.
-- **Arquitetura Multiusuário em Nuvem (Supabase + RLS)**:
-  - Isolamento completo por usuário via Row Level Security (`supabase/schema.sql`).
-  - Funciona também em **Modo Local** quando as variáveis do Supabase não estiverem definidas, com opção de migrar registros locais após o login.
+Paleta editorial preservada:
+- Off-white: `#F5F0E9`
+- Bege: `#DCCBC5`
+- Malva: `#9A7079`
+- Vinho: `#713E4D`
+- Grafite: `#37312F`
 
-## Stack
+## Módulos Integrados
 
-- **Vite + React + TypeScript + Vanilla CSS**
-- **Supabase** (`@supabase/supabase-js` + PostgreSQL RLS)
-- **Vitest** para testes automatizados da escala 12×36
-- **GitHub Actions + GitHub Pages** (`.github/workflows/deploy.yml` com `base: './'`)
-
-## Desenvolvimento Local
-
-```bash
-npm install
-cp .env.example .env.local
-# Preencha VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY no .env.local (opcional para modo local)
-npm run dev
-```
+1. **Início (Dashboard Editorial)**: status da escala 12×36, resumo do dia, próxima atividade, estudos previstos, cursos em andamento, hábitos, notas/observações recentes, atalhos para disciplinas, Curiosidade do Dia e Radar Cultural.
+2. **Rotina Inteligente & Escala 12×36**:
+   - Referência oficial: **`01/12/2026 (terça) = FOLGA`**, **`02/12/2026 (quarta) = TRABALHO`**, alternância contínua inclusive em sábados e domingos.
+   - Dias de trabalho carregam programação simplificada (sem cobrar aulas da grade de folga).
+   - Dias de folga carregam automaticamente a grade de Segunda a Sexta, Sábado leve (sem aulas obrigatórias) e Domingo familiar/igreja.
+   - Flexibilidade total: editar horários, pular, reagendar para próxima folga, modo Dia Livre sem cobranças, preservar dias anteriores ao alterar referência futura e impressão do cronograma.
+3. **Biblioteca de Conhecimento**: Moda & Indústria Fashion, História Geral, Geopolítica, Fotografia, Comunicação/Publicidade & Cultura, Francês e Inglês (+ criação ilimitada de novas disciplinas), aulas em 3 etapas (**Aprender · Observar · Praticar**), Estúdio de Idiomas com pronúncia e Estudos Interdisciplinares & Cultura Pop.
+4. **Radar Cultural, Linha do Tempo Interativa & Mapa de Conexões**: publicações/museus/ferramentas reais, conexões históricas simultâneas e grafo visual interativo.
+5. **Biblioteca Bíblica & Teologia**: 66 livros (ordem canônica × cronologia), referências cruzadas, fluxo **Meu Estudo** em 5 camadas separadas, comparador de traduções, dicionário bíblico, atlas histórico e referências teológicas selecionadas.
+6. **Caderno de Observações, Laboratório Criativo & Projetos Pessoais**: registro com upload de imagens, moodboards/paletas e etapas de projetos.
+7. **Cursos Externos & Biblioteca Pessoal**: acompanhamento de cursos e acervo pessoal de livros, filmes, séries, artigos e listas.
+8. **Diário Pessoal & Arquivo**: reflexões por data, humor, energia, tarefas e busca.
+9. **Revisão Inteligente & Meu Progresso**: revisões sem pressão, síntese *"O que eu aprendi até aqui?"* e visão informativa da caminhada.
+10. **Pesquisa Global (`Ctrl+K`), Impressão, Backup JSON / Restauração e Exportação Markdown**.
 
 ## Scripts
 
-- `npm run dev` — inicia o servidor de desenvolvimento
-- `npm test` — executa os testes da escala 12×36
-- `npm run build` — valida TypeScript e gera o bundle de produção em `dist/`
-- `npm run lint` — executa o linter
+```bash
+npm install
+npm test       # Testes automatizados da escala 12x36 e rotina inteligente
+npm run lint   # Verificação oxlint
+npm run build  # Validação TypeScript + build de produção (base: './')
+```

@@ -1,37 +1,55 @@
 :root {
-  /* Paleta Editorial — Papel de Arquivo & Tinta */
-  --bg-canvas: #f7f3ec;
-  --bg-paper: #fdfbf7;
-  --bg-subtle: #f1ebe1;
-  --bg-hover: #ebe3d6;
+  /* Paleta Oficial The Journal */
+  --offwhite: #f5f0e9;
+  --bege: #dccbc5;
+  --malva: #9a7079;
+  --vinho: #713e4d;
+  --grafite: #37312f;
 
-  --ink-primary: #1e1a16;
-  --ink-secondary: #5a5248;
-  --ink-muted: #847a6e;
-  --ink-inverse: #fdfbf7;
+  /* Superfícies & Papéis */
+  --bg-canvas: #f5f0e9;
+  --bg-paper: #faf7f2;
+  --bg-elevated: #ffffff;
+  --bg-subtle: #eee6df;
+  --bg-hover: #e6dad4;
 
-  --border-hairline: #e5dcd0;
-  --border-strong: #d3c7b6;
+  /* Tintas */
+  --ink-primary: #37312f;
+  --ink-secondary: #5e5451;
+  --ink-muted: #847773;
+  --ink-inverse: #f5f0e9;
 
-  /* Estados Funcionais — Escala 12×36 */
-  --folga-ink: #2c5e4b;
-  --folga-bg: #ebf4ef;
-  --folga-border: #c5dfd2;
+  /* Linhas Editoriais */
+  --border-hairline: #e4d8d2;
+  --border-strong: #d3c0b9;
 
-  --plantao-ink: #a84731;
-  --plantao-bg: #faede9;
-  --plantao-border: #e8c7be;
+  /* Acentos Editoriais */
+  --accent-primary: #713e4d;
+  --accent-primary-hover: #5c303d;
+  --accent-primary-soft: #f5ebee;
+  --accent-secondary: #9a7079;
+  --accent-secondary-soft: #f3eaec;
+  --accent-brass: #9a7079;
+  --accent-brass-soft: #f3eaec;
 
-  --ferias-ink: #8a6632;
-  --ferias-bg: #f8f1e4;
-  --ferias-border: #e3d1b2;
+  /* Estados Funcionais — Escala 12×36 em harmonia com a paleta editorial */
+  --folga-ink: #3e6053;
+  --folga-bg: #ecf3ef;
+  --folga-border: #c9ddd3;
 
-  --accent-brass: #957242;
-  --accent-brass-soft: #f5ede0;
-  --danger-ink: #a53434;
-  --danger-bg: #fbeeee;
+  --plantao-ink: #713e4d;
+  --plantao-bg: #f6eaed;
+  --plantao-border: #dfc3cb;
 
-  /* Tipografia */
+  --ferias-ink: #7d5b49;
+  --ferias-bg: #f5ece6;
+  --ferias-border: #dfccc1;
+
+  --danger-ink: #9c3641;
+  --danger-bg: #faeef0;
+
+  /* Tipografia Editorial */
+  --font-display: 'Cormorant Garamond', 'Newsreader', Georgia, serif;
   --font-serif: 'Newsreader', Georgia, 'Times New Roman', serif;
   --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
@@ -42,11 +60,11 @@
   --radius-lg: 20px;
   --radius-pill: 999px;
 
-  --shadow-paper: 0 1px 2px rgba(30, 26, 22, 0.04), 0 6px 20px rgba(30, 26, 22, 0.035);
-  --shadow-elevated: 0 12px 32px rgba(30, 26, 22, 0.09), 0 2px 6px rgba(30, 26, 22, 0.05);
+  --shadow-paper: 0 1px 2px rgba(55, 49, 47, 0.04), 0 8px 24px rgba(55, 49, 47, 0.045);
+  --shadow-elevated: 0 16px 40px rgba(55, 49, 47, 0.12), 0 2px 8px rgba(55, 49, 47, 0.06);
 
   /* Layout */
-  --sidebar-width: 260px;
+  --sidebar-width: 268px;
   --mobile-header-height: 58px;
   --mobile-nav-height: 66px;
 
