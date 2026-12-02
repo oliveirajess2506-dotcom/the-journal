@@ -208,6 +208,95 @@ export function createEmptyStore(displayName = 'Meu The Journal'): JournalStoreD
   }
 }
 
+function mergeOfficialDisciplines(
+  saved: JournalStoreData['disciplines'] | undefined,
+  official: JournalStoreData['disciplines'],
+): JournalStoreData['disciplines'] {
+  if (!Array.isArray(saved) || saved.length === 0) {
+    return structuredClone(official)
+  }
+
+  const savedById = new Map(saved.map((d) => [d.id, d]))
+  const merged: JournalStoreData['disciplines'] = []
+
+  for (const offDisc of official) {
+    const existing = savedById.get(offDisc.id)
+    if (!existing) {
+      merged.push(structuredClone(offDisc))
+      continue
+    }
+
+    // Mescla módulos oficiais novos preservando módulos/aulas/progresso do usuário
+    const existingLessonMap = new Map(
+      existing.modules.flatMap((m) => m.lessons.map((l) => [l.id, l])),
+    )
+    const officialLessonIds = new Set(
+      offDisc.modules.flatMap((m) => m.lessons.map((l) => l.id)),
+    )
+
+    const mergedModules = offDisc.modules.map((offMod) => ({
+      ...offMod,
+      lessons: offMod.lessons.map((offLes) => {
+        const userLes = existingLessonMap.get(offLes.id)
+        if (!userLes) return structuredClone(offLes)
+        return {
+          ...structuredClone(offLes),
+          personalNotes: userLes.personalNotes,
+          completed: userLes.completed,
+          completedAt: userLes.completedAt,
+          mastery: userLes.mastery,
+          lastReviewedAt: userLes.lastReviewedAt,
+          nextReviewDate: userLes.nextReviewDate,
+          isFavorite: userLes.isFavorite,
+          exercises: offLes.exercises.map((offEx) => {
+            const userEx = userLes.exercises.find((e) => e.id === offEx.id)
+            return userEx
+              ? {
+                  ...offEx,
+                  userAnswer: userEx.userAnswer,
+                  selectedOptionIndex: userEx.selectedOptionIndex,
+                  completed: userEx.completed,
+                }
+              : structuredClone(offEx)
+          }),
+        }
+      }),
+    }))
+
+    // Preserva quaisquer aulas personalizadas criadas pelo usuário dentro desta disciplina
+    const customUserLessons = existing.modules.flatMap((m) =>
+      m.lessons.filter((l) => !officialLessonIds.has(l.id)),
+    )
+    if (customUserLessons.length > 0 && mergedModules.length > 0) {
+      mergedModules[0] = {
+        ...mergedModules[0],
+        lessons: [...mergedModules[0].lessons, ...customUserLessons],
+      }
+    }
+
+    // Preserva referências personalizadas adicionadas pelo usuário
+    const offRefIds = new Set(offDisc.booksAndReferences.map((r) => r.id))
+    const customRefs = existing.booksAndReferences.filter((r) => !offRefIds.has(r.id))
+
+    merged.push({
+      ...structuredClone(offDisc),
+      generalNotes: existing.generalNotes,
+      booksAndReferences: [...structuredClone(offDisc.booksAndReferences), ...customRefs],
+      modules: mergedModules,
+    })
+  }
+
+  // Preserva disciplinas criadas manualmente pelo usuário
+  const officialIds = new Set(official.map((d) => d.id))
+  for (const userDisc of saved) {
+    if (!officialIds.has(userDisc.id)) {
+      merged.push(userDisc)
+    }
+  }
+
+  return merged
+}
+
 export function normalizeStoreData(
   raw: Partial<JournalStoreData> | null | undefined,
   fallbackName = 'Meu The Journal',
@@ -238,10 +327,7 @@ export function normalizeStoreData(
         : base.routine.weeklyTemplate,
       dayOverrides: raw.routine?.dayOverrides ?? {},
     },
-    disciplines:
-      Array.isArray(raw.disciplines) && raw.disciplines.length > 0
-        ? raw.disciplines
-        : base.disciplines,
+    disciplines: mergeOfficialDisciplines(raw.disciplines, base.disciplines),
     languages: {
       vocab: Array.isArray(raw.languages?.vocab)
         ? raw.languages.vocab
