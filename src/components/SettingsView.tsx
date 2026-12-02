@@ -87,11 +87,11 @@ export function SettingsView({
   function handleShiftTypeChange(nextType: ShiftType) {
     setShiftType(nextType)
     if (nextType === 'diurno') {
-      setStartTime('07:00')
-      setEndTime('19:00')
+      setStartTime('08:00')
+      setEndTime('20:00')
     } else if (nextType === 'noturno') {
-      setStartTime('19:00')
-      setEndTime('07:00')
+      setStartTime('20:00')
+      setEndTime('08:00')
     }
   }
 
@@ -272,8 +272,8 @@ export function SettingsView({
               value={shiftType}
               onChange={(e) => handleShiftTypeChange(e.target.value as ShiftType)}
             >
-              <option value="diurno">Diurno (07:00 às 19:00)</option>
-              <option value="noturno">Noturno (19:00 às 07:00)</option>
+              <option value="diurno">Diurno (08:00 às 20:00)</option>
+              <option value="noturno">Noturno (20:00 às 08:00)</option>
               <option value="personalizado">Personalizado</option>
             </select>
           </div>

@@ -30,8 +30,8 @@ export const DEFAULT_SHIFT_SETTINGS: ShiftSettings = {
   referenceDate: '2026-12-01',
   referenceStatus: 'folga',
   shiftType: 'diurno',
-  shiftStartTime: '07:00',
-  shiftEndTime: '19:00',
+  shiftStartTime: '08:00',
+  shiftEndTime: '20:00',
   scheduleHistory: [],
 }
 

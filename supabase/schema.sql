@@ -30,8 +30,8 @@ create table if not exists public.profiles (
     check (shift_reference_status in ('folga', 'plantao')),
   shift_type text not null default 'diurno'
     check (shift_type in ('diurno', 'noturno', 'personalizado')),
-  shift_start_time text not null default '07:00',
-  shift_end_time text not null default '19:00',
+  shift_start_time text not null default '08:00',
+  shift_end_time text not null default '20:00',
   created_at timestamptz not null default timezone('utc', now()),
   updated_at timestamptz not null default timezone('utc', now())
 );

@@ -11,12 +11,14 @@ import {
 } from './shift12x36'
 
 describe('Escala 12x36 — Regra Oficial (01/12/2026 = FOLGA)', () => {
-  it('define 01/12/2026 exatamente como FOLGA por padrão', () => {
+  it('define 01/12/2026 exatamente como FOLGA e jornada padrão 08:00–20:00', () => {
     const day = resolveShiftDay('2026-12-01', DEFAULT_SHIFT_SETTINGS)
     expect(day.baseStatus).toBe('folga')
     expect(day.effectiveStatus).toBe('folga')
     expect(day.isWorkDay).toBe(false)
     expect(day.label).toBe('FOLGA')
+    expect(DEFAULT_SHIFT_SETTINGS.shiftStartTime).toBe('08:00')
+    expect(DEFAULT_SHIFT_SETTINGS.shiftEndTime).toBe('20:00')
   })
 
   it('alterna corretamente os dias seguintes a 01/12/2026 (inclusive fins de semana)', () => {
