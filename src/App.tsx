@@ -344,11 +344,28 @@ export function App() {
     }
   }, [upcomingReminders, notificationSettings.enabled])
 
-  // Sincroniza lembretes com Supabase quando logado (para suporte a Web Push)
+  // Sincroniza lembretes com Supabase quando logado e registra Web Push automaticamente
   useEffect(() => {
     if (syncMode !== 'cloud' || !cloudUser) return
     void syncRemindersToSupabase(cloudUser.id, upcomingReminders)
-  }, [syncMode, cloudUser, upcomingReminders])
+
+    if (
+      !isWebPushConfigured ||
+      !notificationSettings.enabled ||
+      typeof Notification === 'undefined' ||
+      Notification.permission !== 'granted'
+    ) {
+      return
+    }
+
+    let active = true
+    void ensureWebPushSubscription(cloudUser.id).then((status) => {
+      if (active) setWebPushStatus(status)
+    })
+    return () => {
+      active = false
+    }
+  }, [syncMode, cloudUser, upcomingReminders, notificationSettings.enabled])
 
   // Escuta mensagens do Service Worker (clique na notificação e deduplicação)
   useEffect(() => {

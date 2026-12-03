@@ -18,6 +18,9 @@ import webpush from 'npm:web-push@3.6.7'
 const STALE_TOLERANCE_MS = 2 * 60 * 1000 // Nunca enviar lembrete atrasado (> 2 min)
 
 Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') {
+    return new Response(null, { status: 204 })
+  }
   if (req.method !== 'POST' && req.method !== 'GET') {
     return new Response('Method Not Allowed', { status: 405 })
   }
