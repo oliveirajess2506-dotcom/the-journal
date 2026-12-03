@@ -368,3 +368,107 @@ drop policy if exists "workspace_sections_delete_own" on public.workspace_sectio
 create policy "workspace_sections_delete_own"
   on public.workspace_sections for delete
   using ((select auth.uid()) = user_id);
+
+-- -----------------------------------------------------------------------------
+-- 8. Assinaturas Web Push (Notificações em Segundo Plano / App Fechado)
+-- -----------------------------------------------------------------------------
+create table if not exists public.push_subscriptions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  endpoint text not null,
+  p256dh text not null,
+  auth text not null,
+  user_agent text not null default '',
+  created_at timestamptz not null default timezone('utc', now()),
+  updated_at timestamptz not null default timezone('utc', now()),
+  unique (user_id, endpoint)
+);
+
+create index if not exists idx_push_subscriptions_user
+  on public.push_subscriptions (user_id);
+
+drop trigger if exists set_push_subscriptions_updated_at on public.push_subscriptions;
+create trigger set_push_subscriptions_updated_at
+  before update on public.push_subscriptions
+  for each row execute function public.handle_updated_at();
+
+-- -----------------------------------------------------------------------------
+-- 9. Fila de Lembretes Agendados (Integrada à Programação do The Journal)
+-- -----------------------------------------------------------------------------
+create table if not exists public.scheduled_reminders (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  reminder_key text not null,
+  iso_date date not null,
+  block_id text not null,
+  title text not null,
+  body text not null,
+  target_url text not null default './',
+  fire_at timestamptz not null,
+  activity_start_at timestamptz not null,
+  status text not null default 'pending'
+    check (status in ('pending', 'sent', 'expired', 'cancelled')),
+  sent_at timestamptz null,
+  created_at timestamptz not null default timezone('utc', now()),
+  updated_at timestamptz not null default timezone('utc', now()),
+  unique (user_id, reminder_key)
+);
+
+create index if not exists idx_scheduled_reminders_due
+  on public.scheduled_reminders (status, fire_at);
+
+create index if not exists idx_scheduled_reminders_user
+  on public.scheduled_reminders (user_id, status, fire_at);
+
+drop trigger if exists set_scheduled_reminders_updated_at on public.scheduled_reminders;
+create trigger set_scheduled_reminders_updated_at
+  before update on public.scheduled_reminders
+  for each row execute function public.handle_updated_at();
+
+alter table public.push_subscriptions enable row level security;
+alter table public.scheduled_reminders enable row level security;
+
+-- Policies: push_subscriptions
+drop policy if exists "push_subscriptions_select_own" on public.push_subscriptions;
+create policy "push_subscriptions_select_own"
+  on public.push_subscriptions for select
+  using ((select auth.uid()) = user_id);
+
+drop policy if exists "push_subscriptions_insert_own" on public.push_subscriptions;
+create policy "push_subscriptions_insert_own"
+  on public.push_subscriptions for insert
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "push_subscriptions_update_own" on public.push_subscriptions;
+create policy "push_subscriptions_update_own"
+  on public.push_subscriptions for update
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "push_subscriptions_delete_own" on public.push_subscriptions;
+create policy "push_subscriptions_delete_own"
+  on public.push_subscriptions for delete
+  using ((select auth.uid()) = user_id);
+
+-- Policies: scheduled_reminders
+drop policy if exists "scheduled_reminders_select_own" on public.scheduled_reminders;
+create policy "scheduled_reminders_select_own"
+  on public.scheduled_reminders for select
+  using ((select auth.uid()) = user_id);
+
+drop policy if exists "scheduled_reminders_insert_own" on public.scheduled_reminders;
+create policy "scheduled_reminders_insert_own"
+  on public.scheduled_reminders for insert
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "scheduled_reminders_update_own" on public.scheduled_reminders;
+create policy "scheduled_reminders_update_own"
+  on public.scheduled_reminders for update
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "scheduled_reminders_delete_own" on public.scheduled_reminders;
+create policy "scheduled_reminders_delete_own"
+  on public.scheduled_reminders for delete
+  using ((select auth.uid()) = user_id);
+

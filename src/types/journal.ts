@@ -130,6 +130,7 @@ export interface RoutineBlock {
   notes?: string
   status?: 'pendente' | 'concluido' | 'pulado'
   spontaneous?: boolean
+  reminderEnabled?: boolean // true por padrão; false silencia apenas esta atividade
 }
 
 // 0 = Domingo, 1 = Segunda, ..., 6 = Sábado
@@ -578,11 +579,37 @@ export interface StudySessionLog {
   topic: string
 }
 
+export interface NotificationPreferences {
+  enabled: boolean
+  leadMinutes: number // padrão: 5 minutos antes
+  scope: 'todas' | 'categorias'
+  enabledCategories: RoutineBlockCategory[]
+  includeWorkDays: boolean
+  webPushEnabled: boolean
+}
+
+export interface ScheduledReminder {
+  key: string
+  isoDate: string
+  blockId: string
+  activityTitle: string
+  startTime: string // HH:mm
+  category: RoutineBlockCategory
+  disciplineId?: string
+  leadMinutes: number
+  fireAtMs: number
+  activityStartMs: number
+  title: string
+  body: string
+  targetUrl: string
+}
+
 export interface AppPreferences {
   notificationsEnabled: boolean
   reminderTime: string
   gentleMode: boolean
   learnedSummary: string // "O que eu aprendi até aqui?"
+  notificationSettings?: NotificationPreferences
 }
 
 // =============================================================================

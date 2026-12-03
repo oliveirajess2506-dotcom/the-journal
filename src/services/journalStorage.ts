@@ -17,6 +17,10 @@ import type {
   UserProfile,
 } from '../types/journal'
 import { formatDateCompactPtBr, formatDateLongPtBr } from '../utils/date'
+import {
+  DEFAULT_NOTIFICATION_PREFERENCES,
+  normalizeNotificationPreferences,
+} from '../utils/reminderEngine'
 import { DEFAULT_SHIFT_SETTINGS, resolveShiftDay } from '../utils/shift12x36'
 import { supabase } from './supabaseClient'
 
@@ -204,6 +208,7 @@ export function createEmptyStore(displayName = 'Meu The Journal'): JournalStoreD
       reminderTime: '08:10',
       gentleMode: true,
       learnedSummary: '',
+      notificationSettings: { ...DEFAULT_NOTIFICATION_PREFERENCES },
     },
   }
 }
@@ -377,6 +382,10 @@ export function normalizeStoreData(
     preferences: {
       ...base.preferences,
       ...(raw.preferences ?? {}),
+      notificationSettings: normalizeNotificationPreferences(
+        raw.preferences?.notificationSettings,
+        Boolean(raw.preferences?.notificationsEnabled),
+      ),
     },
   }
 }

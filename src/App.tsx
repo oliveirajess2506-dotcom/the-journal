@@ -33,6 +33,15 @@ import {
   saveLocalStore,
   type WorkspaceSectionKey,
 } from './services/journalStorage'
+import {
+  ensureWebPushSubscription,
+  flushDueRemindersInPage,
+  isWebPushConfigured,
+  markReminderKeyHandled,
+  parseNotificationDeepLink,
+  syncRemindersToServiceWorker,
+  syncRemindersToSupabase,
+} from './services/notificationService'
 import { isSupabaseConfigured, supabase } from './services/supabaseClient'
 import type {
   AppPreferences,
@@ -63,6 +72,30 @@ import type {
   TaskPriority,
 } from './types/journal'
 import { getTodayIsoDate } from './utils/date'
+import {
+  buildUpcomingReminders,
+  normalizeNotificationPreferences,
+} from './utils/reminderEngine'
+
+const VALID_NAV_TABS: NavTab[] = [
+  'inicio',
+  'rotina',
+  'biblioteca',
+  'explorar',
+  'biblia',
+  'criacao',
+  'acervo',
+  'diario',
+  'progresso',
+  'ajustes',
+]
+
+function isoDateFromMs(ms: number): string {
+  const d = new Date(ms)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+    d.getDate(),
+  ).padStart(2, '0')}`
+}
 
 function createBlankEntry(entryDate: string): JournalEntry {
   return {
@@ -81,10 +114,24 @@ function createBlankEntry(entryDate: string): JournalEntry {
 }
 
 export function App() {
-  const todayIso = useMemo(() => getTodayIsoDate(), [])
-  const [activeTab, setActiveTab] = useState<NavTab>('inicio')
-  const [selectedDate, setSelectedDate] = useState<string>(todayIso)
-  const [selectedDisciplineId, setSelectedDisciplineId] = useState<string | null>(null)
+  const [initialDeepLink] = useState(() => parseNotificationDeepLink())
+  const [clockNowMs, setClockNowMs] = useState<number>(() => Date.now())
+  const todayIso = useMemo(() => isoDateFromMs(clockNowMs), [clockNowMs])
+
+  const [activeTab, setActiveTab] = useState<NavTab>(() => {
+    const requested = initialDeepLink?.tab as NavTab | undefined
+    return requested && VALID_NAV_TABS.includes(requested) ? requested : 'inicio'
+  })
+  const [selectedDate, setSelectedDate] = useState<string>(() => {
+    const d = initialDeepLink?.date
+    return d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : getTodayIsoDate()
+  })
+  const [highlightedBlockId, setHighlightedBlockId] = useState<string | null>(
+    () => initialDeepLink?.blockId ?? null,
+  )
+  const [selectedDisciplineId, setSelectedDisciplineId] = useState<string | null>(
+    () => initialDeepLink?.disciplineId ?? null,
+  )
   const [store, setStore] = useState<JournalStoreData>(() => loadLocalStore())
   const [cloudUser, setCloudUser] = useState<CloudUser | null>(null)
   const [syncMode, setSyncMode] = useState<SyncMode>('local')
@@ -93,6 +140,15 @@ export function App() {
   const [searchModalOpen, setSearchModalOpen] = useState(false)
   const [canMigrateLocal, setCanMigrateLocal] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
+  const [webPushStatus, setWebPushStatus] = useState<{
+    active: boolean
+    reason?: string
+  }>(() => ({
+    active: false,
+    reason: isWebPushConfigured
+      ? undefined
+      : 'Chave VAPID ainda não configurada no deploy.',
+  }))
 
   const entrySaveTimerRef = useRef<number | null>(null)
   const sectionTimersRef = useRef<Record<string, number>>({})
@@ -199,6 +255,139 @@ export function App() {
       }
     }
   }, [])
+
+  // Relógio reativo para virada de dia e atualização da fila de lembretes
+  useEffect(() => {
+    const refreshClock = () => setClockNowMs(Date.now())
+    const intervalId = window.setInterval(refreshClock, 30_000)
+    window.addEventListener('focus', refreshClock)
+    window.addEventListener('online', refreshClock)
+    document.addEventListener('visibilitychange', refreshClock)
+    return () => {
+      window.clearInterval(intervalId)
+      window.removeEventListener('focus', refreshClock)
+      window.removeEventListener('online', refreshClock)
+      document.removeEventListener('visibilitychange', refreshClock)
+    }
+  }, [])
+
+  const notificationSettings = useMemo(
+    () =>
+      normalizeNotificationPreferences(
+        store.preferences.notificationSettings,
+        store.preferences.notificationsEnabled,
+      ),
+    [store.preferences],
+  )
+
+  const upcomingReminders = useMemo(
+    () =>
+      buildUpcomingReminders({
+        todayIso,
+        nowMs: clockNowMs,
+        shiftSettings: store.profile.shiftSettings,
+        shiftOverrides: store.shiftOverrides,
+        routine: store.routine,
+        preferences: notificationSettings,
+        daysAhead: 3,
+      }),
+    [
+      todayIso,
+      clockNowMs,
+      store.profile.shiftSettings,
+      store.shiftOverrides,
+      store.routine,
+      notificationSettings,
+    ],
+  )
+
+  // Sincroniza lembretes com Service Worker (segundo plano) e dispara no momento exato
+  useEffect(() => {
+    void syncRemindersToServiceWorker(upcomingReminders)
+
+    if (!notificationSettings.enabled || upcomingReminders.length === 0) {
+      return
+    }
+
+    let cancelled = false
+    let nextTimer: number | null = null
+
+    const runCheck = async () => {
+      if (cancelled) return
+      const res = await flushDueRemindersInPage(upcomingReminders)
+      if (cancelled) return
+      if (res.nextFireInMs !== null) {
+        const delay = Math.min(Math.max(1000, res.nextFireInMs), 30_000)
+        nextTimer = window.setTimeout(() => {
+          void runCheck()
+        }, delay)
+      }
+    }
+
+    void runCheck()
+
+    const onWake = () => {
+      if (document.visibilityState === 'visible') {
+        void runCheck()
+      }
+    }
+    window.addEventListener('focus', onWake)
+    window.addEventListener('online', onWake)
+    document.addEventListener('visibilitychange', onWake)
+
+    return () => {
+      cancelled = true
+      if (nextTimer !== null) window.clearTimeout(nextTimer)
+      window.removeEventListener('focus', onWake)
+      window.removeEventListener('online', onWake)
+      document.removeEventListener('visibilitychange', onWake)
+    }
+  }, [upcomingReminders, notificationSettings.enabled])
+
+  // Sincroniza lembretes com Supabase quando logado (para suporte a Web Push)
+  useEffect(() => {
+    if (syncMode !== 'cloud' || !cloudUser) return
+    void syncRemindersToSupabase(cloudUser.id, upcomingReminders)
+  }, [syncMode, cloudUser, upcomingReminders])
+
+  // Escuta mensagens do Service Worker (clique na notificação e deduplicação)
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return
+    const onSwMessage = (event: MessageEvent) => {
+      const data = event.data as
+        | {
+            type?: string
+            key?: string
+            isoDate?: string
+            blockId?: string
+            disciplineId?: string
+          }
+        | undefined
+      if (!data) return
+      if (data.type === 'REMINDER_FIRED' && data.key) {
+        markReminderKeyHandled(data.key)
+      } else if (data.type === 'NOTIFICATION_NAVIGATE') {
+        if (data.isoDate && /^\d{4}-\d{2}-\d{2}$/.test(data.isoDate)) {
+          setSelectedDate(data.isoDate)
+        }
+        if (data.blockId) {
+          setHighlightedBlockId(data.blockId)
+        }
+        setActiveTab('rotina')
+      }
+    }
+    navigator.serviceWorker.addEventListener('message', onSwMessage)
+    return () => {
+      navigator.serviceWorker.removeEventListener('message', onSwMessage)
+    }
+  }, [])
+
+  // Limpa o destaque da atividade após alguns segundos
+  useEffect(() => {
+    if (!highlightedBlockId) return
+    const timer = window.setTimeout(() => setHighlightedBlockId(null), 6500)
+    return () => window.clearTimeout(timer)
+  }, [highlightedBlockId])
 
   const runCloudMutation = useCallback(
     async (task: () => Promise<void>) => {
@@ -567,11 +756,35 @@ export function App() {
 
   const updatePreferences = useCallback(
     (next: AppPreferences) => {
-      setStore((prev) => ({ ...prev, preferences: next }))
-      syncSectionDebounced('preferences', next)
+      setStore((prev) => {
+        const updated = { ...prev, preferences: next }
+        if (syncMode === 'local') {
+          saveLocalStore(updated)
+        }
+        return updated
+      })
+      if (syncMode === 'cloud' && cloudUser) {
+        void runCloudMutation(() =>
+          cloudUpsertSection(cloudUser.id, 'preferences', next),
+        )
+      }
     },
-    [syncSectionDebounced],
+    [syncMode, cloudUser, runCloudMutation],
   )
+
+  const handleActivateWebPush = useCallback(async () => {
+    if (!cloudUser) {
+      showToast('Entre na sua conta Supabase para ativar o Web Push.')
+      return
+    }
+    const status = await ensureWebPushSubscription(cloudUser.id)
+    setWebPushStatus(status)
+    if (status.active) {
+      showToast('Web Push ativado com sucesso neste dispositivo!')
+    } else if (status.reason) {
+      showToast(status.reason)
+    }
+  }, [cloudUser, showToast])
 
   const handleLogStudySession = useCallback(
     (disciplineId: string, disciplineName: string, minutes: number, topic: string) => {
@@ -720,6 +933,7 @@ export function App() {
             <RoutineCalendarView
               selectedDate={selectedDate}
               todayIso={todayIso}
+              highlightedBlockId={highlightedBlockId}
               onSelectDate={setSelectedDate}
               onOpenJournalForDate={(iso) => handleNavigate('diario', { date: iso })}
               onOpenDiscipline={(id) =>
@@ -841,6 +1055,9 @@ export function App() {
               displayName={store.profile.displayName}
               shiftSettings={store.profile.shiftSettings}
               preferences={store.preferences}
+              upcomingReminders={upcomingReminders}
+              webPushStatus={webPushStatus}
+              onActivateWebPush={handleActivateWebPush}
               onSaveProfile={handleSaveProfile}
               onUpdatePreferences={updatePreferences}
               onRestoreBackup={handleRestoreBackup}

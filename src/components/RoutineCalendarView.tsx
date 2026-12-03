@@ -1,5 +1,7 @@
 import {
   ArrowRight,
+  Bell,
+  BellOff,
   CalendarDays,
   Check,
   ChevronLeft,
@@ -14,7 +16,7 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import {
   DEFAULT_WEEKLY_OFF_SCHEDULE,
   WEEKDAY_NAMES_PT,
@@ -56,6 +58,7 @@ import { ShiftCalendarView } from './ShiftCalendarView'
 interface RoutineCalendarViewProps {
   selectedDate: string
   todayIso: string
+  highlightedBlockId?: string | null
   onSelectDate: (isoDate: string) => void
   onOpenJournalForDate: (isoDate: string) => void
   onOpenDiscipline: (disciplineId: string) => void
@@ -95,6 +98,7 @@ function formatDeltaFeedback(shiftedCount: number, deltaMinutes: number): string
 export function RoutineCalendarView({
   selectedDate,
   todayIso,
+  highlightedBlockId,
   onSelectDate,
   onOpenJournalForDate,
   onOpenDiscipline,
@@ -205,6 +209,30 @@ export function RoutineCalendarView({
       formatDeltaFeedback(res.shiftedCount, res.deltaMinutes),
     )
     setEditingBlockId(null)
+  }
+
+  useEffect(() => {
+    if (!highlightedBlockId) return
+    const el = document.querySelector(`[data-block-id="${highlightedBlockId}"]`)
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }
+  }, [highlightedBlockId, selectedDate])
+
+  function handleToggleBlockReminder(blockId: string) {
+    let nextEnabled = true
+    const updated = resolvedDay.blocks.map((b) => {
+      if (b.id !== blockId) return b
+      nextEnabled = b.reminderEnabled === false
+      return { ...b, reminderEnabled: nextEnabled }
+    })
+    saveDayBlocks(
+      updated,
+      undefined,
+      nextEnabled
+        ? 'Lembrete ativado para esta atividade.'
+        : 'Lembrete silenciado apenas para esta atividade.',
+    )
   }
 
   function handleToggleBlockStatus(
@@ -399,6 +427,28 @@ export function RoutineCalendarView({
     })
   }
 
+  function handleToggleTemplateBlockReminder(blockId: string) {
+    const currentList = routine.weeklyTemplate[templateWeekday] ?? []
+    let nextEnabled = true
+    const nextList = currentList.map((b) => {
+      if (b.id !== blockId) return b
+      nextEnabled = b.reminderEnabled === false
+      return { ...b, reminderEnabled: nextEnabled }
+    })
+    onUpdateRoutine(
+      {
+        ...routine,
+        weeklyTemplate: {
+          ...routine.weeklyTemplate,
+          [templateWeekday]: nextList,
+        },
+      },
+      nextEnabled
+        ? 'Lembrete ativado para esta atividade recorrente.'
+        : 'Lembrete silenciado para esta atividade recorrente.',
+    )
+  }
+
   // Prévia ao vivo do impacto da edição no dia selecionado
   const liveDayPreview =
     editingBlockId !== null
@@ -591,10 +641,21 @@ export function RoutineCalendarView({
                     )
                     const isEditing = editingBlockId === block.id
 
+                    const isHighlighted = highlightedBlockId === block.id
+                    const reminderActive = block.reminderEnabled !== false
+
                     return (
                       <div
                         key={block.id}
                         data-block-id={block.id}
+                        style={
+                          isHighlighted
+                            ? {
+                                outline: '2px solid var(--vinho)',
+                                backgroundColor: 'var(--accent-primary-soft)',
+                              }
+                            : undefined
+                        }
                         className={[
                           'routine-block',
                           block.category === 'estudo' ? 'routine-block--estudo' : '',
@@ -877,6 +938,30 @@ export function RoutineCalendarView({
                                   onClick={() => handleRescheduleToNextOff(block)}
                                 >
                                   Próx. folga
+                                </button>
+                              )}
+                              {block.startTime && (
+                                <button
+                                  id={`reminder-toggle-${block.id}`}
+                                  type="button"
+                                  className="btn btn-ghost btn-icon"
+                                  title={
+                                    reminderActive
+                                      ? 'Lembrete ativo (clique para silenciar esta atividade)'
+                                      : 'Lembrete silenciado (clique para reativar)'
+                                  }
+                                  aria-label={
+                                    reminderActive
+                                      ? 'Silenciar lembrete desta atividade'
+                                      : 'Ativar lembrete desta atividade'
+                                  }
+                                  onClick={() => handleToggleBlockReminder(block.id)}
+                                >
+                                  {reminderActive ? (
+                                    <Bell size={14} color="var(--vinho)" />
+                                  ) : (
+                                    <BellOff size={14} color="var(--ink-muted)" />
+                                  )}
                                 </button>
                               )}
                               <button
@@ -1256,9 +1341,42 @@ export function RoutineCalendarView({
                             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 4 }}>
                               <span className="tag-pill">{b.category}</span>
                               {durLabel && <span className="tag-pill">{durLabel}</span>}
+                              {b.reminderEnabled === false && (
+                                <span className="tag-pill">lembrete silenciado</span>
+                              )}
                             </div>
                           </div>
                           <div className="routine-actions">
+                            {b.startTime && (
+                              <button
+                                id={`tpl-reminder-toggle-${b.id}`}
+                                type="button"
+                                className="btn btn-ghost btn-icon"
+                                title={
+                                  b.reminderEnabled === false
+                                    ? 'Ativar lembrete nesta atividade recorrente'
+                                    : 'Silenciar lembrete nesta atividade recorrente'
+                                }
+                                aria-label={
+                                  b.reminderEnabled === false
+                                    ? `Ativar lembrete recorrente de ${b.title}`
+                                    : `Silenciar lembrete recorrente de ${b.title}`
+                                }
+                                onClick={() => handleToggleTemplateBlockReminder(b.id)}
+                                style={{
+                                  color:
+                                    b.reminderEnabled === false
+                                      ? 'var(--ink-muted)'
+                                      : 'var(--vinho)',
+                                }}
+                              >
+                                {b.reminderEnabled === false ? (
+                                  <BellOff size={14} />
+                                ) : (
+                                  <Bell size={14} />
+                                )}
+                              </button>
+                            )}
                             <button
                               type="button"
                               className="btn btn-ghost btn-icon"
