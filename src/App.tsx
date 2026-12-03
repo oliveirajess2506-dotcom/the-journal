@@ -457,11 +457,24 @@ export function App() {
 
   // Updaters dos módulos integrados da plataforma
   const updateRoutine = useCallback(
-    (next: RoutineState) => {
-      setStore((prev) => ({ ...prev, routine: next }))
-      syncSectionDebounced('routine', next)
+    (next: RoutineState, feedbackMessage?: string) => {
+      setStore((prev) => {
+        const updated = { ...prev, routine: next }
+        if (syncMode === 'local') {
+          saveLocalStore(updated)
+        }
+        return updated
+      })
+      if (feedbackMessage) {
+        showToast(feedbackMessage)
+      }
+      if (syncMode === 'cloud' && cloudUser) {
+        void runCloudMutation(() =>
+          cloudUpsertSection(cloudUser.id, 'routine', next),
+        )
+      }
     },
-    [syncSectionDebounced],
+    [syncMode, cloudUser, runCloudMutation, showToast],
   )
 
   const updateDisciplines = useCallback(

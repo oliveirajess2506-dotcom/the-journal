@@ -68,7 +68,8 @@ export function HabitsView({
           <h1 className="page-title">Hábitos &amp; Rotina</h1>
           <p className="page-subtitle">
             Crie hábitos para todos os dias, apenas dias de folga ou apenas dias de
-            plantão.
+            trabalho. Na grade de 14 dias: <strong>F</strong> = Folga ·{' '}
+            <strong>T</strong> = Trabalho (toque no dia para marcar).
           </p>
         </div>
       </header>
@@ -221,14 +222,14 @@ export function HabitsView({
                             : undefined
                         }
                         onClick={() => onToggleHabitLog(habit.id, item.isoDate)}
-                        title={`${item.isoDate} (${item.isWorkDay ? 'Plantão' : 'Folga'})`}
+                        title={`${item.isoDate} (${item.isWorkDay ? 'Trabalho' : 'Folga'})`}
                       >
                         <span>{item.day}</span>
                         <span>
                           {item.done ? (
                             <Check size={12} strokeWidth={2.6} />
                           ) : item.isWorkDay ? (
-                            'P'
+                            'T'
                           ) : (
                             'F'
                           )}
