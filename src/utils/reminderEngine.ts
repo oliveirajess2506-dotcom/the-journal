@@ -6,6 +6,7 @@ import type {
   ScheduledReminder,
   ShiftOverride,
   ShiftSettings,
+  WorkShiftLog,
 } from '../types/journal'
 import { addDaysToIsoDate, parseIsoDateParts } from './date'
 import { parseTimeToMinutes } from './routineSchedule'
@@ -160,13 +161,14 @@ export interface BuildRemindersParams {
   shiftOverrides: Record<string, ShiftOverride>
   routine: RoutineState
   preferences: NotificationPreferences
+  workLogs?: Record<string, WorkShiftLog>
   daysAhead?: number
 }
 
 /**
  * Gera a fila de lembretes futuros exclusivamente a partir da programação
  * existente do The Journal (respeitando escala 12x36, folgas, dias de trabalho,
- * exceções, edições individuais, atividades concluídas/puladas e preferências).
+ * plantões extras, exceções, edições individuais, atividades concluídas/puladas e preferências).
  */
 export function buildUpcomingReminders({
   todayIso,
@@ -175,6 +177,7 @@ export function buildUpcomingReminders({
   shiftOverrides,
   routine,
   preferences,
+  workLogs = {},
   daysAhead = 3,
 }: BuildRemindersParams): ScheduledReminder[] {
   if (!preferences.enabled) return []
@@ -192,6 +195,7 @@ export function buildUpcomingReminders({
       shiftOverrides,
       routine.weeklyTemplate,
       routine.dayOverrides,
+      workLogs,
     )
 
     // Respeita o modo "Dia Livre" sem cobranças

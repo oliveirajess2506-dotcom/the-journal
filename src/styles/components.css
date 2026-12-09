@@ -1851,3 +1851,150 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ============================================================================
+   CONTROLE DE JORNADA, PLANTÕES EXTRAS & HORAS EXCEDENTES
+   ============================================================================ */
+
+.cal-cell--extra {
+  background: rgba(113, 62, 77, 0.12);
+  border-color: rgba(113, 62, 77, 0.42);
+}
+
+.legend-swatch--extra {
+  background: rgba(113, 62, 77, 0.16);
+  border-color: rgba(113, 62, 77, 0.48);
+}
+
+.cal-overtime-pill {
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: var(--radius-pill);
+  background: var(--vinho);
+  color: var(--ink-inverse);
+  white-space: nowrap;
+}
+
+.work-alert-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.work-alert-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-paper);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.work-alert-card--attention {
+  background: rgba(113, 62, 77, 0.08);
+  border-color: rgba(113, 62, 77, 0.3);
+  border-left: 3px solid var(--vinho);
+}
+
+.work-alert-card--info {
+  background: var(--accent-primary-soft);
+  border-color: rgba(154, 112, 121, 0.32);
+  border-left: 3px solid var(--malva);
+}
+
+.work-week-strip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.work-week-day {
+  padding: 10px 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-canvas);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  text-align: left;
+  transition: border-color var(--transition-fast), transform var(--transition-fast);
+}
+
+.work-week-day:hover {
+  border-color: var(--border-strong);
+  transform: translateY(-1px);
+}
+
+.work-week-day--extra {
+  background: rgba(113, 62, 77, 0.1);
+  border-color: rgba(113, 62, 77, 0.35);
+}
+
+.work-week-day--normal {
+  background: var(--plantao-bg);
+  border-color: var(--plantao-border);
+}
+
+.work-week-day--folga {
+  background: var(--folga-bg);
+  border-color: var(--folga-border);
+}
+
+.work-week-day--selected {
+  outline: 2px solid var(--vinho);
+  outline-offset: 1px;
+}
+
+.work-bar-track {
+  width: 100%;
+  height: 10px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-subtle);
+  overflow: hidden;
+  display: flex;
+}
+
+.work-bar-normal {
+  height: 100%;
+  background: var(--malva);
+}
+
+.work-bar-extra {
+  height: 100%;
+  background: var(--vinho);
+}
+
+.work-summary-grid-6 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+@media (max-width: 960px) {
+  .work-week-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .work-summary-grid-6 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 540px) {
+  .work-week-strip {
+    grid-template-columns: 1fr;
+  }
+
+  .work-summary-grid-6 {
+    grid-template-columns: 1fr;
+  }
+}
+

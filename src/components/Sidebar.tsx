@@ -24,6 +24,7 @@ import type {
   ShiftSettings,
   SyncMode,
   SyncStatus,
+  WorkShiftLog,
 } from '../types/journal'
 import { formatDateCompactPtBr, formatDateShortPtBr } from '../utils/date'
 import {
@@ -38,6 +39,7 @@ interface SidebarProps {
   todayIso: string
   shiftSettings: ShiftSettings
   shiftOverrides: Record<string, ShiftOverride>
+  workLogs?: Record<string, WorkShiftLog>
   syncMode: SyncMode
   syncStatus: SyncStatus
   cloudUser: CloudUser | null
@@ -90,6 +92,7 @@ export function Sidebar({
   todayIso,
   shiftSettings,
   shiftOverrides,
+  workLogs = {},
   syncMode,
   syncStatus,
   cloudUser,
@@ -99,12 +102,14 @@ export function Sidebar({
   onOpenSearch,
   onJumpToToday,
 }: SidebarProps) {
-  const todayShift = resolveShiftDay(todayIso, shiftSettings, shiftOverrides)
+  const todayShift = resolveShiftDay(todayIso, shiftSettings, shiftOverrides, workLogs)
   const nextOpposite = findNextShiftByKind(
     todayIso,
     !todayShift.isWorkDay,
     shiftSettings,
     shiftOverrides,
+    60,
+    workLogs,
   )
 
   return (
@@ -145,7 +150,10 @@ export function Sidebar({
         </div>
         <div className="sidebar-today-row">
           <span
-            className={`shift-badge ${getShiftBadgeVariant(todayShift.effectiveStatus)}`}
+            className={`shift-badge ${getShiftBadgeVariant(
+              todayShift.effectiveStatus,
+              todayShift.isExtraShift,
+            )}`}
           >
             <span className="status-dot" />
             {todayShift.label}

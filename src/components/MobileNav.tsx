@@ -22,6 +22,7 @@ import type {
   ShiftOverride,
   ShiftSettings,
   SyncMode,
+  WorkShiftLog,
 } from '../types/journal'
 import { getShiftBadgeVariant, resolveShiftDay } from '../utils/shift12x36'
 
@@ -31,6 +32,7 @@ interface MobileNavProps {
   todayIso: string
   shiftSettings: ShiftSettings
   shiftOverrides: Record<string, ShiftOverride>
+  workLogs?: Record<string, WorkShiftLog>
   syncMode: SyncMode
   cloudUser: CloudUser | null
   onOpenAuth: () => void
@@ -59,13 +61,14 @@ export function MobileNav({
   todayIso,
   shiftSettings,
   shiftOverrides,
+  workLogs = {},
   syncMode,
   cloudUser,
   onOpenAuth,
   onOpenSearch,
 }: MobileNavProps) {
   const [drawerOpen, setDrawerOpen] = useState(false)
-  const todayShift = resolveShiftDay(todayIso, shiftSettings, shiftOverrides)
+  const todayShift = resolveShiftDay(todayIso, shiftSettings, shiftOverrides, workLogs)
   const isMoreActive = MORE_TABS.some((t) => t.id === activeTab)
 
   return (
@@ -81,7 +84,10 @@ export function MobileNav({
         <div className="mobile-header-actions">
           <button
             type="button"
-            className={`shift-badge ${getShiftBadgeVariant(todayShift.effectiveStatus)}`}
+            className={`shift-badge ${getShiftBadgeVariant(
+              todayShift.effectiveStatus,
+              todayShift.isExtraShift,
+            )}`}
             onClick={() => onSelectTab('rotina')}
             aria-label={`Hoje é ${todayShift.label}. Abrir rotina e escala 12x36`}
           >

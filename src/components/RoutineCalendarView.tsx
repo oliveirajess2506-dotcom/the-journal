@@ -1,7 +1,9 @@
 import {
+  AlertTriangle,
   ArrowRight,
   Bell,
   BellOff,
+  Briefcase,
   CalendarDays,
   Check,
   ChevronLeft,
@@ -9,6 +11,7 @@ import {
   Clock,
   Coffee,
   Edit3,
+  Info,
   Plus,
   Printer,
   RotateCcw,
@@ -34,6 +37,7 @@ import type {
   ShiftOverride,
   ShiftSettings,
   WeekdayNumber,
+  WorkShiftLog,
 } from '../types/journal'
 import {
   addDaysToIsoDate,
@@ -52,13 +56,21 @@ import {
   getShiftBadgeVariant,
   resolveRoutineForDate,
 } from '../utils/shift12x36'
+import {
+  buildWorkLoadAlerts,
+  calculateWorkLogMetrics,
+  formatMinutesDurationPtBr,
+} from '../utils/workHours'
 import { HabitsView } from './HabitsView'
 import { ShiftCalendarView } from './ShiftCalendarView'
+import { WorkHoursView } from './WorkHoursView'
+import { WorkLogFormCard } from './WorkLogFormCard'
 
 interface RoutineCalendarViewProps {
   selectedDate: string
   todayIso: string
   highlightedBlockId?: string | null
+  initialSubtab?: 'dia' | 'calendario' | 'jornada' | 'grade' | 'habitos'
   onSelectDate: (isoDate: string) => void
   onOpenJournalForDate: (isoDate: string) => void
   onOpenDiscipline: (disciplineId: string) => void
@@ -66,12 +78,15 @@ interface RoutineCalendarViewProps {
   entries: Record<string, JournalEntry>
   shiftSettings: ShiftSettings
   shiftOverrides: Record<string, ShiftOverride>
+  workLogs: Record<string, WorkShiftLog>
   onSaveOverride: (
     overrideDate: string,
     status: OverrideShiftStatus,
     note: string,
   ) => void
   onRemoveOverride: (overrideDate: string) => void
+  onSaveWorkLog: (log: WorkShiftLog) => void
+  onDeleteWorkLog: (isoDate: string) => void
   routine: RoutineState
   onUpdateRoutine: (next: RoutineState, feedbackMessage?: string) => void
   habits: Habit[]
@@ -99,6 +114,7 @@ export function RoutineCalendarView({
   selectedDate,
   todayIso,
   highlightedBlockId,
+  initialSubtab = 'dia',
   onSelectDate,
   onOpenJournalForDate,
   onOpenDiscipline,
@@ -106,8 +122,11 @@ export function RoutineCalendarView({
   entries,
   shiftSettings,
   shiftOverrides,
+  workLogs,
   onSaveOverride,
   onRemoveOverride,
+  onSaveWorkLog,
+  onDeleteWorkLog,
   routine,
   onUpdateRoutine,
   habits,
@@ -116,9 +135,10 @@ export function RoutineCalendarView({
   onDeleteHabit,
   onToggleHabitLog,
 }: RoutineCalendarViewProps) {
-  const [subtab, setSubtab] = useState<'dia' | 'calendario' | 'grade' | 'habitos'>(
-    'dia',
-  )
+  const [subtab, setSubtab] = useState<
+    'dia' | 'calendario' | 'jornada' | 'grade' | 'habitos'
+  >(initialSubtab)
+  const [workLogEditorDate, setWorkLogEditorDate] = useState<string | null>(null)
   const [newTitle, setNewTitle] = useState('')
   const [newStart, setNewStart] = useState('')
   const [newEnd, setNewEnd] = useState('')
@@ -154,7 +174,18 @@ export function RoutineCalendarView({
     shiftOverrides,
     routine.weeklyTemplate,
     routine.dayOverrides,
+    workLogs,
   )
+  const selectedWorkLog = workLogs[selectedDate] ?? null
+  const selectedWorkMetrics = selectedWorkLog
+    ? calculateWorkLogMetrics(selectedWorkLog)
+    : null
+  const dayWorkAlerts = buildWorkLoadAlerts({
+    focusDateIso: selectedDate,
+    shiftSettings,
+    shiftOverrides,
+    workLogs,
+  })
 
   function saveDayBlocks(
     blocks: RoutineBlock[],
@@ -263,6 +294,8 @@ export function RoutineCalendarView({
       false,
       shiftSettings,
       shiftOverrides,
+      60,
+      workLogs,
     )
     if (!nextOff) return
     const nextDate = nextOff.isoDate
@@ -272,6 +305,7 @@ export function RoutineCalendarView({
       shiftOverrides,
       routine.weeklyTemplate,
       routine.dayOverrides,
+      workLogs,
     )
     const movedBlock: RoutineBlock = {
       ...block,
@@ -490,6 +524,14 @@ export function RoutineCalendarView({
           Calendário 12×36
         </button>
         <button
+          id="subtab-jornada-horas"
+          type="button"
+          className={`subtab-btn ${subtab === 'jornada' ? 'subtab-btn--active' : ''}`}
+          onClick={() => setSubtab('jornada')}
+        >
+          Jornada &amp; Horas
+        </button>
+        <button
           id="subtab-grade-semanal"
           type="button"
           className={`subtab-btn ${subtab === 'grade' ? 'subtab-btn--active' : ''}`}
@@ -526,6 +568,7 @@ export function RoutineCalendarView({
                 className="btn btn-secondary btn-icon"
                 onClick={() => {
                   setEditingBlockId(null)
+                  setWorkLogEditorDate(null)
                   onSelectDate(addDaysToIsoDate(selectedDate, -1))
                 }}
                 aria-label="Dia anterior"
@@ -540,6 +583,7 @@ export function RoutineCalendarView({
                 onChange={(e) => {
                   if (e.target.value) {
                     setEditingBlockId(null)
+                    setWorkLogEditorDate(null)
                     onSelectDate(e.target.value)
                   }
                 }}
@@ -550,6 +594,7 @@ export function RoutineCalendarView({
                 className="btn btn-secondary btn-icon"
                 onClick={() => {
                   setEditingBlockId(null)
+                  setWorkLogEditorDate(null)
                   onSelectDate(addDaysToIsoDate(selectedDate, 1))
                 }}
                 aria-label="Próximo dia"
@@ -568,34 +613,76 @@ export function RoutineCalendarView({
           </header>
 
           {/* Barra de status e flexibilidade */}
-          <div className="day-context-strip" style={{ marginBottom: 20 }}>
+          <div className="day-context-strip" style={{ marginBottom: 18 }}>
             <div className="day-context-left">
               <span
                 id="routine-shift-badge"
-                className={`shift-badge ${getShiftBadgeVariant(resolvedDay.shift.effectiveStatus)}`}
+                className={`shift-badge ${getShiftBadgeVariant(
+                  resolvedDay.shift.effectiveStatus,
+                  resolvedDay.shift.isExtraShift,
+                )}`}
               >
                 <span className="status-dot" />
                 {resolvedDay.shift.label}
               </span>
               <span className="day-context-meta">
-                {WEEKDAY_NAMES_PT[resolvedDay.weekday]} · Toque em qualquer horário ou no
-                lápis para ajustar automaticamente o restante do dia
+                {WEEKDAY_NAMES_PT[resolvedDay.weekday]}
+                {selectedWorkLog && selectedWorkMetrics
+                  ? ` · Real: ${selectedWorkLog.actualStartTime}–${selectedWorkLog.actualEndTime} (${formatMinutesDurationPtBr(selectedWorkMetrics.workedMinutes)})${
+                      selectedWorkMetrics.overtimeMinutes > 0
+                        ? ` · +${formatMinutesDurationPtBr(selectedWorkMetrics.overtimeMinutes)} excedente`
+                        : ''
+                    }`
+                  : ' · Toque em qualquer horário ou no lápis para ajustar automaticamente o restante do dia'}
               </span>
             </div>
 
             <div className="date-navigator no-print">
-              {!resolvedDay.shift.isWorkDay && (
+              {!resolvedDay.shift.isWorkDay ? (
+                <>
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${
+                      resolvedDay.isFreeDay ? 'btn-primary' : 'btn-secondary'
+                    }`}
+                    onClick={handleToggleFreeDay}
+                  >
+                    <Coffee size={14} />
+                    {resolvedDay.isFreeDay
+                      ? 'Dia Livre ativo'
+                      : 'Tornar dia livre (sem cobranças)'}
+                  </button>
+                  <button
+                    id="btn-register-extra-shift"
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() =>
+                      setWorkLogEditorDate(
+                        workLogEditorDate === selectedDate ? null : selectedDate,
+                      )
+                    }
+                  >
+                    <Briefcase size={14} />
+                    Registrar Plantão Extra
+                  </button>
+                </>
+              ) : (
                 <button
+                  id="btn-edit-worklog"
                   type="button"
-                  className={`btn btn-sm ${
-                    resolvedDay.isFreeDay ? 'btn-primary' : 'btn-secondary'
-                  }`}
-                  onClick={handleToggleFreeDay}
+                  className="btn btn-primary btn-sm"
+                  onClick={() =>
+                    setWorkLogEditorDate(
+                      workLogEditorDate === selectedDate ? null : selectedDate,
+                    )
+                  }
                 >
-                  <Coffee size={14} />
-                  {resolvedDay.isFreeDay
-                    ? 'Dia Livre ativo'
-                    : 'Tornar dia livre (sem cobranças)'}
+                  <Clock size={14} />
+                  {selectedWorkLog
+                    ? resolvedDay.shift.isExtraShift
+                      ? 'Editar Plantão Extra'
+                      : 'Editar Horário Real'
+                    : 'Registrar Entrada/Saída Real'}
                 </button>
               )}
 
@@ -611,6 +698,77 @@ export function RoutineCalendarView({
               )}
             </div>
           </div>
+
+          {/* Alertas inteligentes de jornada e descanso (nunca bloqueantes) */}
+          {dayWorkAlerts.length > 0 && (
+            <div className="work-alert-stack no-print" role="status">
+              {dayWorkAlerts.map((alert) => (
+                <div
+                  key={alert.id}
+                  className={`work-alert-card work-alert-card--${alert.severity}`}
+                >
+                  {alert.severity === 'attention' ? (
+                    <AlertTriangle
+                      size={16}
+                      color="var(--vinho)"
+                      style={{ flexShrink: 0, marginTop: 2 }}
+                    />
+                  ) : (
+                    <Info
+                      size={16}
+                      color="var(--malva)"
+                      style={{ flexShrink: 0, marginTop: 2 }}
+                    />
+                  )}
+                  <div style={{ flex: 1 }}>
+                    <strong style={{ display: 'block', marginBottom: 2 }}>
+                      {alert.title}
+                    </strong>
+                    <span style={{ color: 'var(--ink-secondary)' }}>
+                      {alert.message}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => setSubtab('jornada')}
+                  >
+                    Ver resumo
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Formulário inline de Plantão Extra / Registro Real de Jornada */}
+          {workLogEditorDate === selectedDate && (
+            <div style={{ marginBottom: 20 }} className="no-print">
+              <WorkLogFormCard
+                key={`day-${selectedDate}-${resolvedDay.shift.isWorkDay ? 'w' : 'o'}`}
+                isoDate={selectedDate}
+                kind={
+                  selectedWorkLog?.kind ??
+                  (resolvedDay.shift.isWorkDay ? 'normal' : 'extra')
+                }
+                originallyOffDay={
+                  selectedWorkLog
+                    ? selectedWorkLog.originallyOffDay
+                    : !resolvedDay.shift.isWorkDay
+                }
+                shiftSettings={shiftSettings}
+                existingLog={selectedWorkLog}
+                onSave={(log) => {
+                  onSaveWorkLog(log)
+                  setWorkLogEditorDate(null)
+                }}
+                onDelete={(iso) => {
+                  onDeleteWorkLog(iso)
+                  setWorkLogEditorDate(null)
+                }}
+                onCancel={() => setWorkLogEditorDate(null)}
+              />
+            </div>
+          )}
 
           <div className="editorial-grid-main">
             {/* Lista de blocos do dia */}
@@ -1125,8 +1283,24 @@ export function RoutineCalendarView({
           entries={entries}
           shiftSettings={shiftSettings}
           shiftOverrides={shiftOverrides}
+          workLogs={workLogs}
           onSaveOverride={onSaveOverride}
           onRemoveOverride={onRemoveOverride}
+          onSaveWorkLog={onSaveWorkLog}
+          onDeleteWorkLog={onDeleteWorkLog}
+        />
+      )}
+
+      {subtab === 'jornada' && (
+        <WorkHoursView
+          selectedDate={selectedDate}
+          todayIso={todayIso}
+          shiftSettings={shiftSettings}
+          shiftOverrides={shiftOverrides}
+          workLogs={workLogs}
+          onSelectDate={onSelectDate}
+          onSaveWorkLog={onSaveWorkLog}
+          onDeleteWorkLog={onDeleteWorkLog}
         />
       )}
 

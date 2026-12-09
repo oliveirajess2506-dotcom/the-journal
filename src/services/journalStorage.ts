@@ -28,6 +28,7 @@ const LOCAL_STORAGE_KEY = 'the_journal_store_v1'
 
 export type WorkspaceSectionKey =
   | 'routine'
+  | 'workLogs'
   | 'disciplines'
   | 'languages'
   | 'popCultureCases'
@@ -108,6 +109,7 @@ export function createEmptyStore(displayName = 'Meu The Journal'): JournalStoreD
     habits: createDefaultHabits(),
     habitLogs: {},
     shiftOverrides: {},
+    workLogs: {},
     routine: {
       weeklyTemplate: structuredClone(DEFAULT_WEEKLY_OFF_SCHEDULE),
       dayOverrides: {},
@@ -326,6 +328,8 @@ export function normalizeStoreData(
     habits: Array.isArray(raw.habits) && raw.habits.length > 0 ? raw.habits : base.habits,
     habitLogs: raw.habitLogs ?? base.habitLogs,
     shiftOverrides: raw.shiftOverrides ?? base.shiftOverrides,
+    workLogs:
+      raw.workLogs && typeof raw.workLogs === 'object' ? raw.workLogs : base.workLogs,
     routine: {
       weeklyTemplate: raw.routine?.weeklyTemplate
         ? { ...base.routine.weeklyTemplate, ...raw.routine.weeklyTemplate }
@@ -419,6 +423,7 @@ export function hasLocalUserContent(data: JournalStoreData): boolean {
     data.tasks.length > 0 ||
     Object.keys(data.habitLogs).length > 0 ||
     Object.keys(data.shiftOverrides).length > 0 ||
+    Object.keys(data.workLogs).length > 0 ||
     data.observations.length > 1 ||
     data.courses.length > 0 ||
     data.bible.studies.length > 1
@@ -712,6 +717,7 @@ export async function loadCloudStore(
       habits,
       habitLogs,
       shiftOverrides,
+      workLogs: sectionMap.workLogs as JournalStoreData['workLogs'] | undefined,
       routine: sectionMap.routine as JournalStoreData['routine'] | undefined,
       disciplines: sectionMap.disciplines as JournalStoreData['disciplines'] | undefined,
       languages: sectionMap.languages as JournalStoreData['languages'] | undefined,
@@ -978,6 +984,7 @@ export async function migrateLocalToCloud(
 
   const sectionKeys: WorkspaceSectionKey[] = [
     'routine',
+    'workLogs',
     'disciplines',
     'languages',
     'popCultureCases',
@@ -1040,6 +1047,7 @@ export function exportJournalAsMarkdown(data: JournalStoreData): string {
         entry.entryDate,
         data.profile.shiftSettings,
         data.shiftOverrides,
+        data.workLogs,
       )
       lines.push(`### ${formatDateLongPtBr(entry.entryDate)} (${shift.label})`)
       if (entry.title.trim()) lines.push(`**${entry.title.trim()}**`)

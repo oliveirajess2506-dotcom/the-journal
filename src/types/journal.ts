@@ -604,6 +604,21 @@ export interface ScheduledReminder {
   targetUrl: string
 }
 
+export type WorkShiftKind = 'normal' | 'extra'
+
+export interface WorkShiftLog {
+  isoDate: string // YYYY-MM-DD (chave única por dia)
+  kind: WorkShiftKind // 'normal' (plantão habitual 12x36) | 'extra' (dia originalmente de folga trabalhado)
+  plannedStartTime: string // HH:mm previsto na escala (para comparação)
+  plannedEndTime: string // HH:mm previsto na escala
+  actualStartTime: string // HH:mm real de entrada
+  actualEndTime: string // HH:mm real de saída
+  breakMinutes: number // intervalo em minutos (0 se não houve)
+  notes: string // observações opcionais
+  originallyOffDay: boolean // preservado no registro mesmo se a escala mudar no futuro
+  updatedAt: string
+}
+
 export interface AppPreferences {
   notificationsEnabled: boolean
   reminderTime: string
@@ -623,6 +638,7 @@ export interface JournalStoreData {
   habits: Habit[]
   habitLogs: Record<string, boolean>
   shiftOverrides: Record<string, ShiftOverride>
+  workLogs: Record<string, WorkShiftLog>
   // Novos módulos integrados
   routine: RoutineState
   disciplines: Discipline[]

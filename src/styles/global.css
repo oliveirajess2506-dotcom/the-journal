@@ -371,6 +371,12 @@ select:focus-visible {
   border-color: var(--ferias-border);
 }
 
+.shift-badge--extra {
+  background: rgba(113, 62, 77, 0.14);
+  color: #5c2738;
+  border-color: rgba(113, 62, 77, 0.42);
+}
+
 .status-dot {
   width: 7px;
   height: 7px;

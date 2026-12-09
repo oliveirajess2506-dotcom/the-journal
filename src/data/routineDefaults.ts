@@ -518,21 +518,41 @@ export const DEFAULT_WEEKLY_OFF_SCHEDULE: WeeklyOffSchedule = {
 export function createWorkDayDefaultBlocks(
   startTime: string,
   endTime: string,
+  options?: {
+    isExtraShift?: boolean
+    breakMinutes?: number
+    overtimeText?: string
+  },
 ): RoutineBlock[] {
+  const isExtra = Boolean(options?.isExtraShift)
+  const breakSuffix =
+    options?.breakMinutes && options.breakMinutes > 0
+      ? ` · intervalo ${options.breakMinutes} min`
+      : ''
+  const overtimeSuffix = options?.overtimeText
+    ? ` · +${options.overtimeText} excedente`
+    : ''
+
   return [
     {
       id: 'work-shift',
       startTime,
       endTime,
-      title: `Jornada de Trabalho 12×36 (${startTime}–${endTime})`,
+      title: isExtra
+        ? `Plantão Extra (${startTime}–${endTime}${breakSuffix})`
+        : `Jornada de Trabalho 12×36 (${startTime}–${endTime}${breakSuffix}${overtimeSuffix})`,
       category: 'trabalho',
-      notes: 'Dia dedicado ao trabalho. Nenhuma aula obrigatória é cobrada hoje.',
+      notes: isExtra
+        ? 'Dia originalmente de folga trabalhado como plantão extra. Grade de estudos suspensa para evitar sobrecarga.'
+        : 'Dia dedicado ao trabalho. Nenhuma aula obrigatória é cobrada hoje.',
     },
     {
       id: 'work-rest',
       startTime: endTime,
       endTime: '',
-      title: 'Descanso e recuperação pós-turno',
+      title: options?.overtimeText || isExtra
+        ? 'Descanso prioritário, alimentação e sono pós-plantão'
+        : 'Descanso e recuperação pós-turno',
       category: 'cuidado',
       optional: true,
     },

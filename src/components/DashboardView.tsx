@@ -1,4 +1,5 @@
 import {
+  AlertTriangle,
   ArrowRight,
   BookOpen,
   CalendarDays,
@@ -7,6 +8,7 @@ import {
   Compass,
   ExternalLink,
   GraduationCap,
+  Info,
   Lightbulb,
   Plus,
   RefreshCw,
@@ -23,6 +25,7 @@ import {
   getShiftBadgeVariant,
   resolveRoutineForDate,
 } from '../utils/shift12x36'
+import { buildWorkLoadAlerts } from '../utils/workHours'
 
 interface DashboardViewProps {
   todayIso: string
@@ -49,8 +52,26 @@ export function DashboardView({
         store.shiftOverrides,
         store.routine.weeklyTemplate,
         store.routine.dayOverrides,
+        store.workLogs,
       ),
-    [todayIso, store.profile.shiftSettings, store.shiftOverrides, store.routine],
+    [
+      todayIso,
+      store.profile.shiftSettings,
+      store.shiftOverrides,
+      store.routine,
+      store.workLogs,
+    ],
+  )
+
+  const workLoadAlerts = useMemo(
+    () =>
+      buildWorkLoadAlerts({
+        focusDateIso: todayIso,
+        shiftSettings: store.profile.shiftSettings,
+        shiftOverrides: store.shiftOverrides,
+        workLogs: store.workLogs,
+      }),
+    [todayIso, store.profile.shiftSettings, store.shiftOverrides, store.workLogs],
   )
 
   const [nowHHMM] = useState(() => {
@@ -100,7 +121,10 @@ export function DashboardView({
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
             <span
               id="dashboard-shift-badge"
-              className={`shift-badge ${getShiftBadgeVariant(todayRoutine.shift.effectiveStatus)}`}
+              className={`shift-badge ${getShiftBadgeVariant(
+                todayRoutine.shift.effectiveStatus,
+                todayRoutine.shift.isExtraShift,
+              )}`}
             >
               <span className="status-dot" />
               Escala 12×36: {todayRoutine.shift.label}
@@ -133,6 +157,35 @@ export function DashboardView({
           />
         </div>
       </div>
+
+      {/* Alertas gentis de carga de trabalho e descanso */}
+      {workLoadAlerts.length > 0 && (
+        <div className="work-alert-stack" role="status">
+          {workLoadAlerts.slice(0, 2).map((alert) => (
+            <div
+              key={alert.id}
+              className={`work-alert-card work-alert-card--${alert.severity}`}
+            >
+              {alert.severity === 'attention' ? (
+                <AlertTriangle size={16} color="var(--vinho)" style={{ flexShrink: 0, marginTop: 2 }} />
+              ) : (
+                <Info size={16} color="var(--malva)" style={{ flexShrink: 0, marginTop: 2 }} />
+              )}
+              <div style={{ flex: 1 }}>
+                <strong style={{ display: 'block', marginBottom: 2 }}>{alert.title}</strong>
+                <span style={{ color: 'var(--ink-secondary)' }}>{alert.message}</span>
+              </div>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => onNavigate('rotina')}
+              >
+                Jornada
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Próxima Atividade + Resumo do Dia */}
       <div className="editorial-grid-main" style={{ marginBottom: 22 }}>

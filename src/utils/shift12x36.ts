@@ -12,6 +12,7 @@ import type {
   ShiftSettings,
   WeekdayNumber,
   WeeklyOffSchedule,
+  WorkShiftLog,
 } from '../types/journal'
 import {
   addDaysToIsoDate,
@@ -20,6 +21,7 @@ import {
   getDaysInMonth,
   getWeekdayIndex,
 } from './date'
+import { parseTimeToMinutes } from './routineSchedule'
 
 /**
  * Configuração padrão da escala 12x36:
@@ -40,10 +42,35 @@ export interface ResolvedShiftDay {
   baseStatus: BaseShiftStatus
   effectiveStatus: OverrideShiftStatus
   isWorkDay: boolean
+  isExtraShift: boolean
+  workLog: WorkShiftLog | null
   hasOverride: boolean
   overrideNote: string
   label: string
   shortLabel: string
+}
+
+function quickDurationMinutes(startHHMM: string, endHHMM: string): number {
+  const s = parseTimeToMinutes(startHHMM)
+  const e = parseTimeToMinutes(endHHMM)
+  if (s === null || e === null || s === e) return 0
+  return e > s ? e - s : 1440 - s + e
+}
+
+function quickOvertimeLabel(log: WorkShiftLog): string | undefined {
+  if (log.kind !== 'normal') return undefined
+  const planned = quickDurationMinutes(log.plannedStartTime, log.plannedEndTime)
+  const worked = Math.max(
+    0,
+    quickDurationMinutes(log.actualStartTime, log.actualEndTime) -
+      Math.max(0, Math.round(log.breakMinutes || 0)),
+  )
+  const extra = Math.max(0, worked - planned)
+  if (extra <= 0) return undefined
+  const h = Math.floor(extra / 60)
+  const m = extra % 60
+  if (h === 0) return `${m} min`
+  return m === 0 ? `${h}h` : `${h}h${String(m).padStart(2, '0')}`
 }
 
 export function getOppositeBaseStatus(status: BaseShiftStatus): BaseShiftStatus {
@@ -136,26 +163,31 @@ export function getShiftStatusShortLabel(status: OverrideShiftStatus): string {
 
 /**
  * Resolve o status efetivo de uma data considerando a regra base 12x36,
- * histórico de vigência e eventuais exceções manuais.
+ * histórico de vigência, eventuais exceções manuais e registros de plantão extra.
  */
 export function resolveShiftDay(
   isoDate: string,
   settings: ShiftSettings = DEFAULT_SHIFT_SETTINGS,
   overrides: Record<string, ShiftOverride> = {},
+  workLogs: Record<string, WorkShiftLog> = {},
 ): ResolvedShiftDay {
   const baseStatus = getBaseShiftStatus(isoDate, settings)
   const override = overrides[isoDate]
   const effectiveStatus: OverrideShiftStatus = override ? override.status : baseStatus
+  const workLog = workLogs[isoDate] ?? null
+  const isExtraShift = workLog?.kind === 'extra'
 
   return {
     isoDate,
     baseStatus,
     effectiveStatus,
-    isWorkDay: isWorkingStatus(effectiveStatus),
+    isWorkDay: isExtraShift || isWorkingStatus(effectiveStatus),
+    isExtraShift,
+    workLog,
     hasOverride: Boolean(override),
     overrideNote: override?.note ?? '',
-    label: getShiftStatusLabel(effectiveStatus),
-    shortLabel: getShiftStatusShortLabel(effectiveStatus),
+    label: isExtraShift ? 'PLANTÃO EXTRA' : getShiftStatusLabel(effectiveStatus),
+    shortLabel: isExtraShift ? 'Extra' : getShiftStatusShortLabel(effectiveStatus),
   }
 }
 
@@ -180,7 +212,7 @@ export interface ResolvedDayRoutine {
 
 /**
  * Resolve a programação inteligente do dia combinando:
- * 1) Escala 12x36 (trabalho simplificado sem aulas obrigatórias, inclusive sábado/domingo)
+ * 1) Escala 12x36 e Plantões Extras (trabalho simplificado sem aulas obrigatórias, inclusive sábado/domingo)
  * 2) Modo "Dia Livre" opcional sem cobranças
  * 3) Dia de folga: carrega automaticamente Segunda–Sexta, Sábado leve ou Domingo familiar
  */
@@ -190,25 +222,42 @@ export function resolveRoutineForDate(
   shiftOverrides: Record<string, ShiftOverride> = {},
   weeklyTemplate: WeeklyOffSchedule = DEFAULT_WEEKLY_OFF_SCHEDULE,
   dayOverrides: Record<string, DayRoutineOverride> = {},
+  workLogs: Record<string, WorkShiftLog> = {},
 ): ResolvedDayRoutine {
-  const shift = resolveShiftDay(isoDate, settings, shiftOverrides)
+  const shift = resolveShiftDay(isoDate, settings, shiftOverrides, workLogs)
   const weekday = getWeekdayIndex(isoDate) as WeekdayNumber
   const dayOverride = dayOverrides[isoDate]
 
   if (shift.isWorkDay) {
+    const log = shift.workLog
+    const effectiveStart = log?.actualStartTime || settings.shiftStartTime
+    const effectiveEnd = log?.actualEndTime || settings.shiftEndTime
+    const overtimeText = log ? quickOvertimeLabel(log) : undefined
+
     const blocks =
       dayOverride?.customBlocks && dayOverride.customBlocks.length > 0
         ? dayOverride.customBlocks
-        : createWorkDayDefaultBlocks(settings.shiftStartTime, settings.shiftEndTime)
+        : createWorkDayDefaultBlocks(effectiveStart, effectiveEnd, {
+            isExtraShift: shift.isExtraShift,
+            breakMinutes: log?.breakMinutes,
+            overtimeText,
+          })
 
     return {
       isoDate,
       weekday,
       shift,
       mode: 'trabalho',
-      headline: 'Dia de Trabalho 12×36',
-      guidance:
-        'Programação simplificada. As aulas da grade de folga não são cobradas hoje — use este espaço apenas para compromissos excepcionais, se necessário.',
+      headline: shift.isExtraShift
+        ? 'Plantão Extra (Originalmente Folga)'
+        : overtimeText
+          ? `Dia de Trabalho 12×36 (+${overtimeText} excedente)`
+          : 'Dia de Trabalho 12×36',
+      guidance: shift.isExtraShift
+        ? 'Este dia originalmente seria de folga na sua escala 12×36. A programação de estudos foi suspensa automaticamente para evitar sobrecarga — priorize seu descanso e sono após o plantão.'
+        : overtimeText
+          ? `Saída registrada às ${effectiveEnd} (+${overtimeText} além do previsto). Seu descanso pós-turno foi ajustado para começar após o término real.`
+          : 'Programação simplificada. As aulas da grade de folga não são cobradas hoje — use este espaço apenas para compromissos excepcionais, se necessário.',
       blocks,
       isFreeDay: false,
       workNotes: dayOverride?.workNotes ?? '',
@@ -324,6 +373,7 @@ export function getMonthShiftSummary(
   month: number,
   settings: ShiftSettings = DEFAULT_SHIFT_SETTINGS,
   overrides: Record<string, ShiftOverride> = {},
+  workLogs: Record<string, WorkShiftLog> = {},
 ): MonthShiftSummary {
   const totalDays = getDaysInMonth(year, month)
   let workDays = 0
@@ -333,9 +383,9 @@ export function getMonthShiftSummary(
 
   for (let d = 1; d <= totalDays; d++) {
     const iso = formatIsoDate(year, month, d)
-    const resolved = resolveShiftDay(iso, settings, overrides)
-    if (resolved.hasOverride) overrideDays++
-    if (resolved.effectiveStatus === 'ferias') {
+    const resolved = resolveShiftDay(iso, settings, overrides, workLogs)
+    if (resolved.hasOverride || resolved.isExtraShift) overrideDays++
+    if (resolved.effectiveStatus === 'ferias' && !resolved.isExtraShift) {
       vacationDays++
       offDays++
     } else if (resolved.isWorkDay) {
@@ -364,10 +414,11 @@ export function findNextShiftByKind(
   settings: ShiftSettings = DEFAULT_SHIFT_SETTINGS,
   overrides: Record<string, ShiftOverride> = {},
   maxLookaheadDays = 60,
+  workLogs: Record<string, WorkShiftLog> = {},
 ): ResolvedShiftDay | null {
   for (let i = 1; i <= maxLookaheadDays; i++) {
     const candidate = addDaysToIsoDate(fromIsoDate, i)
-    const resolved = resolveShiftDay(candidate, settings, overrides)
+    const resolved = resolveShiftDay(candidate, settings, overrides, workLogs)
     if (resolved.isWorkDay === targetWorkDay) {
       return resolved
     }
@@ -385,7 +436,11 @@ export function getShiftScheduleLabel(settings: ShiftSettings): string {
   return `${typeLabel} · ${settings.shiftStartTime} às ${settings.shiftEndTime}`
 }
 
-export function getShiftBadgeVariant(status: OverrideShiftStatus): string {
+export function getShiftBadgeVariant(
+  status: OverrideShiftStatus,
+  isExtraShift = false,
+): string {
+  if (isExtraShift) return 'shift-badge--extra'
   if (status === 'folga') return 'shift-badge--folga'
   if (status === 'plantao') return 'shift-badge--plantao'
   if (status === 'ferias') return 'shift-badge--ferias'

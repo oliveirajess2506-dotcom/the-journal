@@ -70,12 +70,18 @@ import type {
   SyncMode,
   SyncStatus,
   TaskPriority,
+  WorkShiftLog,
 } from './types/journal'
 import { getTodayIsoDate } from './utils/date'
 import {
   buildUpcomingReminders,
   normalizeNotificationPreferences,
 } from './utils/reminderEngine'
+import { cascadeRoutineScheduleEdit } from './utils/routineSchedule'
+import {
+  calculateWorkLogMetrics,
+  formatMinutesDurationPtBr,
+} from './utils/workHours'
 
 const VALID_NAV_TABS: NavTab[] = [
   'inicio',
@@ -289,6 +295,7 @@ export function App() {
         shiftOverrides: store.shiftOverrides,
         routine: store.routine,
         preferences: notificationSettings,
+        workLogs: store.workLogs,
         daysAhead: 3,
       }),
     [
@@ -297,6 +304,7 @@ export function App() {
       store.profile.shiftSettings,
       store.shiftOverrides,
       store.routine,
+      store.workLogs,
       notificationSettings,
     ],
   )
@@ -904,6 +912,140 @@ export function App() {
     }
   }, [cloudUser, showToast])
 
+  const handleSaveWorkLog = useCallback(
+    (log: WorkShiftLog) => {
+      const metrics = calculateWorkLogMetrics(log)
+      let nextWorkLogsRef: Record<string, WorkShiftLog> = {}
+      let nextRoutineRef: RoutineState | null = null
+
+      setStore((prev) => {
+        const nextWorkLogs = { ...prev.workLogs, [log.isoDate]: log }
+        nextWorkLogsRef = nextWorkLogs
+
+        const existingOverride = prev.routine.dayOverrides[log.isoDate]
+        let nextRoutine = prev.routine
+
+        if (log.kind === 'extra') {
+          // Converte folga em dia de trabalho sem sobrecarregar com blocos de estudo de folga
+          const nextOverrides = { ...prev.routine.dayOverrides }
+          if (existingOverride?.workNotes) {
+            nextOverrides[log.isoDate] = {
+              isoDate: log.isoDate,
+              isFreeDay: false,
+              workNotes: existingOverride.workNotes,
+              updatedAt: new Date().toISOString(),
+            }
+          } else {
+            delete nextOverrides[log.isoDate]
+          }
+          nextRoutine = { ...prev.routine, dayOverrides: nextOverrides }
+          nextRoutineRef = nextRoutine
+        } else if (
+          existingOverride?.customBlocks &&
+          existingOverride.customBlocks.some((b) => b.id === 'work-shift')
+        ) {
+          // Reorganiza automaticamente o descanso/sono e atividades seguintes após saída real
+          const cascaded = cascadeRoutineScheduleEdit(
+            existingOverride.customBlocks,
+            'work-shift',
+            {
+              startTime: log.actualStartTime,
+              endTime: log.actualEndTime,
+              cascadeFollowing: true,
+            },
+          )
+          if (!cascaded.error) {
+            nextRoutine = {
+              ...prev.routine,
+              dayOverrides: {
+                ...prev.routine.dayOverrides,
+                [log.isoDate]: {
+                  ...existingOverride,
+                  customBlocks: cascaded.blocks,
+                  updatedAt: new Date().toISOString(),
+                },
+              },
+            }
+            nextRoutineRef = nextRoutine
+          }
+        }
+
+        const updated: JournalStoreData = {
+          ...prev,
+          workLogs: nextWorkLogs,
+          routine: nextRoutine,
+        }
+        if (syncMode === 'local') {
+          saveLocalStore(updated)
+        }
+        return updated
+      })
+
+      if (log.kind === 'extra') {
+        showToast(
+          `Plantão extra salvo (${formatMinutesDurationPtBr(metrics.workedMinutes)}). Este dia originalmente era folga — agenda adaptada para trabalho.`,
+        )
+      } else if (metrics.overtimeMinutes > 0) {
+        showToast(
+          `Jornada salva: ${formatMinutesDurationPtBr(metrics.workedMinutes)} (+${formatMinutesDurationPtBr(metrics.overtimeMinutes)} excedente). Descanso ajustado para após ${log.actualEndTime}.`,
+        )
+      } else {
+        showToast(
+          `Jornada registrada: ${formatMinutesDurationPtBr(metrics.workedMinutes)} trabalhadas.`,
+        )
+      }
+
+      if (syncMode === 'cloud' && cloudUser) {
+        const logsToSync = nextWorkLogsRef
+        const routineToSync = nextRoutineRef
+        void runCloudMutation(async () => {
+          await cloudUpsertSection(cloudUser.id, 'workLogs', logsToSync)
+          if (routineToSync) {
+            await cloudUpsertSection(cloudUser.id, 'routine', routineToSync)
+          }
+        })
+      }
+    },
+    [syncMode, cloudUser, runCloudMutation, showToast],
+  )
+
+  const handleDeleteWorkLog = useCallback(
+    (isoDate: string) => {
+      let nextWorkLogsRef: Record<string, WorkShiftLog> = {}
+      let wasExtra = false
+
+      setStore((prev) => {
+        wasExtra = prev.workLogs[isoDate]?.kind === 'extra'
+        const nextWorkLogs = { ...prev.workLogs }
+        delete nextWorkLogs[isoDate]
+        nextWorkLogsRef = nextWorkLogs
+
+        const updated: JournalStoreData = {
+          ...prev,
+          workLogs: nextWorkLogs,
+        }
+        if (syncMode === 'local') {
+          saveLocalStore(updated)
+        }
+        return updated
+      })
+
+      showToast(
+        wasExtra
+          ? 'Plantão extra removido — o dia voltou ao status original de folga.'
+          : 'Registro real de horário removido.',
+      )
+
+      if (syncMode === 'cloud' && cloudUser) {
+        const logsToSync = nextWorkLogsRef
+        void runCloudMutation(() =>
+          cloudUpsertSection(cloudUser.id, 'workLogs', logsToSync),
+        )
+      }
+    },
+    [syncMode, cloudUser, runCloudMutation, showToast],
+  )
+
   return (
     <div className="app-shell">
       <Sidebar
@@ -912,6 +1054,7 @@ export function App() {
         todayIso={todayIso}
         shiftSettings={store.profile.shiftSettings}
         shiftOverrides={store.shiftOverrides}
+        workLogs={store.workLogs}
         syncMode={syncMode}
         syncStatus={syncStatus}
         cloudUser={cloudUser}
@@ -928,6 +1071,7 @@ export function App() {
         todayIso={todayIso}
         shiftSettings={store.profile.shiftSettings}
         shiftOverrides={store.shiftOverrides}
+        workLogs={store.workLogs}
         syncMode={syncMode}
         cloudUser={cloudUser}
         onOpenAuth={() => setAuthModalOpen(true)}
@@ -960,8 +1104,11 @@ export function App() {
               entries={store.entries}
               shiftSettings={store.profile.shiftSettings}
               shiftOverrides={store.shiftOverrides}
+              workLogs={store.workLogs}
               onSaveOverride={handleSaveOverride}
               onRemoveOverride={handleRemoveOverride}
+              onSaveWorkLog={handleSaveWorkLog}
+              onDeleteWorkLog={handleDeleteWorkLog}
               routine={store.routine}
               onUpdateRoutine={updateRoutine}
               habits={store.habits}

@@ -1,8 +1,10 @@
 import {
   BookOpen,
+  Briefcase,
   CalendarCheck,
   ChevronLeft,
   ChevronRight,
+  Clock,
   RotateCcw,
 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
@@ -11,6 +13,7 @@ import type {
   OverrideShiftStatus,
   ShiftOverride,
   ShiftSettings,
+  WorkShiftLog,
 } from '../types/journal'
 import {
   buildMonthCalendarGrid,
@@ -27,6 +30,12 @@ import {
   getShiftScheduleLabel,
   resolveShiftDay,
 } from '../utils/shift12x36'
+import {
+  calculateWorkLogMetrics,
+  computeMonthlyWorkSummary,
+  formatMinutesDurationPtBr,
+} from '../utils/workHours'
+import { WorkLogFormCard } from './WorkLogFormCard'
 
 interface ShiftCalendarViewProps {
   selectedDate: string
@@ -36,15 +45,19 @@ interface ShiftCalendarViewProps {
   entries: Record<string, JournalEntry>
   shiftSettings: ShiftSettings
   shiftOverrides: Record<string, ShiftOverride>
+  workLogs: Record<string, WorkShiftLog>
   onSaveOverride: (
     overrideDate: string,
     status: OverrideShiftStatus,
     note: string,
   ) => void
   onRemoveOverride: (overrideDate: string) => void
+  onSaveWorkLog: (log: WorkShiftLog) => void
+  onDeleteWorkLog: (isoDate: string) => void
 }
 
-function getCellClass(status: OverrideShiftStatus): string {
+function getCellClass(status: OverrideShiftStatus, isExtraShift = false): string {
+  if (isExtraShift) return 'cal-cell--extra'
   if (status === 'folga') return 'cal-cell--folga'
   if (status === 'plantao') return 'cal-cell--plantao'
   if (status === 'ferias') return 'cal-cell--ferias'
@@ -59,12 +72,16 @@ export function ShiftCalendarView({
   entries,
   shiftSettings,
   shiftOverrides,
+  workLogs,
   onSaveOverride,
   onRemoveOverride,
+  onSaveWorkLog,
+  onDeleteWorkLog,
 }: ShiftCalendarViewProps) {
   const initialParts = parseIsoDateParts(selectedDate)
   const [viewYear, setViewYear] = useState(initialParts.year)
   const [viewMonth, setViewMonth] = useState(initialParts.month)
+  const [workLogEditorDate, setWorkLogEditorDate] = useState<string | null>(null)
 
   const currentOverride = shiftOverrides[selectedDate]
   const [overrideDraft, setOverrideDraft] = useState<{
@@ -89,6 +106,14 @@ export function ShiftCalendarView({
     viewMonth,
     shiftSettings,
     shiftOverrides,
+    workLogs,
+  )
+  const monthlyWork = computeMonthlyWorkSummary(
+    viewYear,
+    viewMonth,
+    shiftSettings,
+    shiftOverrides,
+    workLogs,
   )
   const monthPrefix = `${viewYear}-${String(viewMonth).padStart(2, '0')}-`
   const entriesInMonth = Object.values(entries).filter(
@@ -102,13 +127,20 @@ export function ShiftCalendarView({
     true,
     shiftSettings,
     shiftOverrides,
+    60,
+    workLogs,
   )
 
   const selectedResolved = resolveShiftDay(
     selectedDate,
     shiftSettings,
     shiftOverrides,
+    workLogs,
   )
+  const selectedWorkLog = workLogs[selectedDate] ?? null
+  const selectedWorkMetrics = selectedWorkLog
+    ? calculateWorkLogMetrics(selectedWorkLog)
+    : null
   const selectedEntry = entries[selectedDate]
 
   function stepMonth(delta: number) {
@@ -165,10 +197,14 @@ export function ShiftCalendarView({
         <div className="metric-card">
           <span className="metric-label">Plantões no mês</span>
           <span className="metric-value" style={{ color: 'var(--plantao-ink)' }}>
-            {monthSummary.workDays}
+            {monthlyWork.normalShiftsCount}
+            {monthlyWork.extraShiftsCount > 0 ? ` + ${monthlyWork.extraShiftsCount}` : ''}
           </span>
           <span className="metric-sub">
-            ~{monthSummary.workHoursEstimated}h previstas (12h/turno)
+            {formatMinutesDurationPtBr(monthlyWork.totalWorkedMinutes)} trabalhadas
+            {monthlyWork.overtimeMinutes > 0
+              ? ` · +${formatMinutesDurationPtBr(monthlyWork.overtimeMinutes)} exc.`
+              : ''}
           </span>
         </div>
 
@@ -178,9 +214,11 @@ export function ShiftCalendarView({
             {monthSummary.offDays}
           </span>
           <span className="metric-sub">
-            {monthSummary.vacationDays > 0
-              ? `Inclui ${monthSummary.vacationDays} dia(s) de férias`
-              : 'Descanso e recuperação'}
+            {monthlyWork.extraShiftsCount > 0
+              ? `${monthlyWork.extraShiftsCount} folga(s) trabalhada(s) como extra`
+              : monthSummary.vacationDays > 0
+                ? `Inclui ${monthSummary.vacationDays} dia(s) de férias`
+                : 'Descanso e recuperação'}
           </span>
         </div>
 
@@ -244,7 +282,10 @@ export function ShiftCalendarView({
                 cell.isoDate,
                 shiftSettings,
                 shiftOverrides,
+                workLogs,
               )
+              const cellLog = workLogs[cell.isoDate] ?? null
+              const cellMetrics = cellLog ? calculateWorkLogMetrics(cellLog) : null
               const entry = entries[cell.isoDate]
               const hasJournal = Boolean(
                 entry &&
@@ -260,10 +301,10 @@ export function ShiftCalendarView({
                   key={cell.isoDate}
                   type="button"
                   data-date={cell.isoDate}
-                  data-shift={resolved.effectiveStatus}
+                  data-shift={resolved.isExtraShift ? 'plantao_extra' : resolved.effectiveStatus}
                   className={[
                     'cal-cell',
-                    getCellClass(resolved.effectiveStatus),
+                    getCellClass(resolved.effectiveStatus, resolved.isExtraShift),
                     !cell.inCurrentMonth ? 'cal-cell--muted' : '',
                     isSelected ? 'cal-cell--selected' : '',
                     isToday ? 'cal-cell--today' : '',
@@ -272,6 +313,7 @@ export function ShiftCalendarView({
                     .join(' ')}
                   onClick={() => {
                     onSelectDate(cell.isoDate)
+                    setWorkLogEditorDate(null)
                     if (!cell.inCurrentMonth) {
                       const parts = parseIsoDateParts(cell.isoDate)
                       setViewYear(parts.year)
@@ -281,7 +323,16 @@ export function ShiftCalendarView({
                 >
                   <div className="cal-cell-top">
                     <span className="cal-day-num">{cell.day}</span>
-                    {isToday && <span className="cal-today-pill">Hoje</span>}
+                    {cellMetrics && cellMetrics.overtimeMinutes > 0 ? (
+                      <span
+                        className="cal-overtime-pill"
+                        title={`+${formatMinutesDurationPtBr(cellMetrics.overtimeMinutes)} excedente`}
+                      >
+                        +{formatMinutesDurationPtBr(cellMetrics.overtimeMinutes)}
+                      </span>
+                    ) : (
+                      isToday && <span className="cal-today-pill">Hoje</span>
+                    )}
                   </div>
                   <div className="cal-cell-bottom">
                     <span className="cal-status-text">{resolved.shortLabel}</span>
@@ -304,6 +355,10 @@ export function ShiftCalendarView({
             <span className="legend-item">
               <span className="legend-swatch legend-swatch--plantao" />
               Plantão 12h
+            </span>
+            <span className="legend-item">
+              <span className="legend-swatch legend-swatch--extra" />
+              Plantão Extra
             </span>
             <span className="legend-item">
               <span className="legend-swatch legend-swatch--ferias" />
@@ -330,17 +385,105 @@ export function ShiftCalendarView({
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
             <span
-              className={`shift-badge ${getShiftBadgeVariant(selectedResolved.effectiveStatus)}`}
+              className={`shift-badge ${getShiftBadgeVariant(
+                selectedResolved.effectiveStatus,
+                selectedResolved.isExtraShift,
+              )}`}
             >
               <span className="status-dot" />
               {selectedResolved.label}
             </span>
-            {selectedResolved.hasOverride && (
+            {(selectedResolved.hasOverride || selectedResolved.isExtraShift) && (
               <span style={{ fontSize: '0.78rem', color: 'var(--ink-muted)' }}>
                 (Escala base: {selectedResolved.baseStatus.toUpperCase()})
               </span>
             )}
           </div>
+
+          {/* Registro real da jornada / Plantão extra */}
+          {selectedWorkLog && selectedWorkMetrics && (
+            <div
+              className={`info-banner ${
+                selectedWorkLog.kind === 'extra' || selectedWorkMetrics.overtimeMinutes > 0
+                  ? 'info-banner--warn'
+                  : 'info-banner--folga'
+              }`}
+              style={{ fontSize: '0.82rem', lineHeight: 1.5 }}
+            >
+              <div style={{ fontWeight: 700, marginBottom: 2 }}>
+                {selectedWorkLog.kind === 'extra'
+                  ? 'Plantão Extra registrado (era Folga)'
+                  : 'Jornada Real registrada'}
+              </div>
+              <div>
+                Real: <strong>{selectedWorkLog.actualStartTime}–{selectedWorkLog.actualEndTime}</strong>
+                {selectedWorkLog.breakMinutes > 0 && ` · intervalo ${selectedWorkLog.breakMinutes} min`}
+                {' · '}
+                Total: <strong>{formatMinutesDurationPtBr(selectedWorkMetrics.workedMinutes)}</strong>
+              </div>
+              {selectedWorkMetrics.overtimeMinutes > 0 && (
+                <div style={{ color: 'var(--vinho)', fontWeight: 600 }}>
+                  Excedente: +{formatMinutesDurationPtBr(selectedWorkMetrics.overtimeMinutes)} (previsto até {selectedWorkLog.plannedEndTime})
+                </div>
+              )}
+              {selectedWorkLog.notes && (
+                <div style={{ marginTop: 3, color: 'var(--ink-secondary)' }}>
+                  Obs.: {selectedWorkLog.notes}
+                </div>
+              )}
+            </div>
+          )}
+
+          {workLogEditorDate === selectedDate ? (
+            <WorkLogFormCard
+              key={`cal-${selectedDate}`}
+              isoDate={selectedDate}
+              kind={
+                selectedWorkLog?.kind ??
+                (selectedResolved.isWorkDay ? 'normal' : 'extra')
+              }
+              originallyOffDay={
+                selectedWorkLog
+                  ? selectedWorkLog.originallyOffDay
+                  : !selectedResolved.isWorkDay
+              }
+              shiftSettings={shiftSettings}
+              existingLog={selectedWorkLog}
+              compact
+              onSave={(log) => {
+                onSaveWorkLog(log)
+                setWorkLogEditorDate(null)
+              }}
+              onDelete={(iso) => {
+                onDeleteWorkLog(iso)
+                setWorkLogEditorDate(null)
+              }}
+              onCancel={() => setWorkLogEditorDate(null)}
+            />
+          ) : (
+            <button
+              id="cal-worklog-action-btn"
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => setWorkLogEditorDate(selectedDate)}
+            >
+              {selectedResolved.isWorkDay ? (
+                <>
+                  <Clock size={15} />
+                  {selectedWorkLog
+                    ? selectedResolved.isExtraShift
+                      ? 'Editar Plantão Extra'
+                      : 'Editar Horário Real / Excedente'
+                    : 'Registrar Horário Real / Excedente'}
+                </>
+              ) : (
+                <>
+                  <Briefcase size={15} />
+                  Alterar Folga para Plantão Extra
+                </>
+              )}
+            </button>
+          )}
 
           {selectedEntry && (selectedEntry.title.trim() || selectedEntry.content.trim()) ? (
             <div className="info-banner">
